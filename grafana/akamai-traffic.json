@@ -24,15 +24,15 @@
     }
   ],
   "uid": "dg-akamai-traffic",
-  "title": "DG Monitoring | Indonesia Traffic Command Center",
-  "description": "Indonesia delivery monitoring; sampled received counts, privacy-preserving endpoint patterns, reported or Jakarta-fallback province, top traffic paths.",
+  "title": "DG Monitoring | Client & Endpoint Traffic",
+  "description": "Indonesia sampled delivery traffic: client ASN/organization, endpoint patterns, response status and edge turnaround. No geographic map. ASN is not an individual client.",
   "tags": [
     "akamai",
     "cdn",
     "traffic"
   ],
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "timezone": "browser",
   "refresh": "15s",
   "time": {
@@ -294,7 +294,7 @@
     },
     {
       "id": 21,
-      "title": "Top 12 traffic paths • Province → ASN → Akamai → upstream",
+      "title": "Top 15 client ASN → endpoint → delivery evidence",
       "type": "netsage-sankey-panel",
       "gridPos": {
         "x": 0,
@@ -309,7 +309,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(12,sum by (province,network,edge,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json state=\"state\",city=\"city\",asn=\"asn\",asn_display=\"asn_display\",edge=\"edge\",origin_route=\"origin_route\"  | label_format state=`{{if .state}}{{.state}}{{else if eq .city \"JAKARTA\"}}DKI JAKARTA{{end}}` | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | __error__=\"\" [$__range])))",
+          "expr": "topk(15,sum by (network,operation,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | json origin_route=\"origin_route\" | label_format operation=`{{.method}} {{.endpoint}}` | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -335,7 +335,7 @@
         "monochrome": false,
         "nodeColor": "semi-dark-blue"
       },
-      "description": "Top 12 combinations only, not total traffic. Jakarta city fallback is approximate.",
+      "description": "Top 15 ASN, method/path and delivery evidence combinations only. Counts are sampled received requests; route patterns are not necessarily exact endpoints.",
       "transformations": [
         {
           "id": "labelsToFields",
@@ -350,17 +350,15 @@
               "Time": true
             },
             "indexByName": {
-              "province": 0,
-              "network": 1,
-              "edge": 2,
-              "origin_route": 3,
-              "Value": 4
+              "network": 0,
+              "operation": 1,
+              "origin_route": 2,
+              "Value": 3
             },
             "renameByName": {
-              "province": "Client province",
-              "network": "ASN",
-              "edge": "Akamai edge",
-              "origin_route": "Upstream evidence",
+              "network": "Client ASN",
+              "operation": "Endpoint",
+              "origin_route": "Delivery evidence",
               "Value": "Requests"
             }
           }
@@ -368,15 +366,15 @@
       ]
     },
     {
-      "id": 5,
-      "title": "Indonesia • requests by province",
-      "type": "geomap",
-      "description": "Province reference coordinates, not client GPS. If state is absent and city is Jakarta, use DKI Jakarta as an approximate fallback. Unknown locations excluded.",
+      "id": 23,
+      "title": "Which endpoints each client ASN hits",
+      "type": "table",
+      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
       "gridPos": {
         "x": 0,
         "y": 16,
-        "w": 16,
-        "h": 12
+        "w": 24,
+        "h": 11
       },
       "datasource": {
         "type": "loki",
@@ -385,15 +383,15 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (province,latitude,longitude) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json state=\"state\",city=\"city\"  | label_format state=`{{if .state}}{{.state}}{{else if eq .city \"JAKARTA\"}}DKI JAKARTA{{end}}` | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | label_format latitude=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}4.369{{else if eq .state \"BALI\"}}-8.227{{else if eq .state \"BANTEN\"}}-6.445{{else if eq .state \"BENGKULU\"}}-3.793{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}-7.978{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}-6.175{{else if eq .state \"GORONTALO\"}}0.544{{else if eq .state \"JAMBI\"}}-1.63{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}-6.889{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}-7.303{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}-7.698{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}-0.132{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}-2.929{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}-1.5{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}0.788{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}3.024{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}-2.705{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}-0.155{{else if eq .state \"LAMPUNG\"}}-4.856{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}-3.119{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}0.63{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}-8.789{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}-8.566{{else if eq .state \"PAPUA\"}}-2.475{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}-2.855{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}-1.099{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}-4.248{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}-6.501{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}-3.864{{else if eq .state \"RIAU\"}}1.05{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}-2.497{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}-3.645{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}-1.694{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}-3.549{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}0.656{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}-0.583{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}-3.219{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}2.192{{else}}{{end}}`,longitude=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}97.025{{else if eq .state \"BALI\"}}115.192{{else if eq .state \"BANTEN\"}}106.138{{else if eq .state \"BENGKULU\"}}102.261{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}110.367{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}106.827{{else if eq .state \"GORONTALO\"}}123.057{{else if eq .state \"JAMBI\"}}103.608{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}107.64{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}110.004{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}112.491{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}111.097{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}115.37{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}113.29{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}116.242{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}116.205{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}106.359{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}104.58{{else if eq .state \"LAMPUNG\"}}105.027{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}129.421{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}127.972{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}117.146{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}120.698{{else if eq .state \"PAPUA\"}}138.085{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}133.474{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}131.353{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}139.373{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}139.384{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}136.373{{else if eq .state \"RIAU\"}}101.655{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}119.392{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}119.947{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}120.809{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}121.728{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}124.09{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}100.613{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}104.408{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}99.381{{else}}{{end}}` | latitude!=\"\" | longitude!=\"\" | __error__=\"\" [$__range]))",
+          "expr": "topk(30,sum by (network,hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | __error__=\"\" [$__range])))",
           "queryType": "instant",
+          "instant": true,
+          "range": false,
           "legendFormat": "",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
-          },
-          "instant": true,
-          "range": false
+          }
         }
       ],
       "fieldConfig": {
@@ -402,163 +400,6 @@
           "decimals": 0
         },
         "overrides": []
-      },
-      "options": {
-        "view": {
-          "id": "coords",
-          "lat": -2.5,
-          "lon": 118,
-          "zoom": 4
-        },
-        "basemap": {
-          "type": "default",
-          "name": "Basemap"
-        },
-        "controls": {
-          "showZoom": true,
-          "showAttribution": true,
-          "showScale": true,
-          "mouseWheelZoom": true
-        },
-        "layers": [
-          {
-            "type": "markers",
-            "name": "Province request volume",
-            "location": {
-              "mode": "coords",
-              "latitude": "latitude",
-              "longitude": "longitude"
-            },
-            "config": {
-              "showLegend": true,
-              "style": {
-                "size": {
-                  "field": "Requests",
-                  "fixed": 8,
-                  "min": 6,
-                  "max": 35
-                },
-                "color": {
-                  "fixed": "orange"
-                },
-                "opacity": 0.75,
-                "symbol": {
-                  "fixed": "img/icons/marker/circle.svg"
-                }
-              }
-            },
-            "tooltip": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "province": 0,
-              "latitude": 1,
-              "longitude": 2,
-              "Value": 3
-            },
-            "renameByName": {
-              "Value": "Requests"
-            }
-          }
-        },
-        {
-          "id": "convertFieldType",
-          "options": {
-            "conversions": [
-              {
-                "targetField": "latitude",
-                "destinationType": "number"
-              },
-              {
-                "targetField": "longitude",
-                "destinationType": "number"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "title": "Top Indonesian provinces",
-      "type": "table",
-      "description": "",
-      "gridPos": {
-        "x": 16,
-        "y": 16,
-        "w": 8,
-        "h": 6
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(10,sum by (province) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json state=\"state\",city=\"city\"  | label_format state=`{{if .state}}{{.state}}{{else if eq .city \"JAKARTA\"}}DKI JAKARTA{{end}}` | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | __error__=\"\" [$__range])))",
-          "queryType": "instant",
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          },
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "custom": {
-            "align": "auto"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              }
-            ]
-          }
-        ]
       },
       "options": {
         "showHeader": true,
@@ -584,11 +425,17 @@
               "Time": true
             },
             "indexByName": {
-              "province": 0,
-              "Value": 1
+              "network": 0,
+              "hostname": 1,
+              "method": 2,
+              "endpoint": 3,
+              "Value": 4
             },
             "renameByName": {
-              "province": "Province",
+              "network": "Client ASN / organization",
+              "hostname": "Host",
+              "method": "Method",
+              "endpoint": "Endpoint pattern",
               "Value": "Requests"
             }
           }
@@ -612,10 +459,10 @@
       "type": "table",
       "description": "ASN organization names: bgp.tools local CSV cache. Unknown organizations keep their ASN number.",
       "gridPos": {
-        "x": 16,
-        "y": 22,
-        "w": 8,
-        "h": 6
+        "x": 0,
+        "y": 27,
+        "w": 10,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -721,14 +568,15 @@
       ]
     },
     {
-      "id": 17,
-      "title": "Top ASN • province / city",
+      "id": 22,
+      "title": "Most-hit endpoint patterns",
       "type": "table",
+      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
       "gridPos": {
-        "x": 0,
-        "y": 28,
-        "w": 15,
-        "h": 9
+        "x": 10,
+        "y": 27,
+        "w": 14,
+        "h": 10
       },
       "datasource": {
         "type": "loki",
@@ -737,84 +585,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(25,sum by (network,province,city) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json asn=\"asn\",asn_display=\"asn_display\",state=\"state\",city=\"city\"  | label_format state=`{{if .state}}{{.state}}{{else if eq .city \"JAKARTA\"}}DKI JAKARTA{{end}}` | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | asn!=\"\" | __error__=\"\" [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "network": 0,
-              "province": 1,
-              "city": 2,
-              "Value": 3
-            },
-            "renameByName": {
-              "network": "ASN / organization",
-              "province": "Province",
-              "city": "City",
-              "Value": "Requests"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Requests",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 18,
-      "title": "Delivery route evidence",
-      "type": "table",
-      "gridPos": {
-        "x": 15,
-        "y": 28,
-        "w": 9,
-        "h": 9
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\"  | __error__=\"\" [$__range]))",
+          "expr": "topk(20,sum by (hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -828,41 +599,9 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 0,
-          "custom": {
-            "align": "auto"
-          }
+          "decimals": 0
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "options": {
         "showHeader": true,
@@ -888,91 +627,15 @@
               "Time": true
             },
             "indexByName": {
-              "origin_route": 0,
-              "Value": 1
-            },
-            "renameByName": {
-              "origin_route": "Upstream evidence",
-              "Value": "Requests"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Requests",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 22,
-      "title": "Top endpoint patterns • Indonesian clients",
-      "type": "table",
-      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
-      "gridPos": {
-        "x": 0,
-        "y": 37,
-        "w": 12,
-        "h": 10
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(20,sum by (hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | __error__=\"\" [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
               "hostname": 0,
               "method": 1,
               "endpoint": 2,
               "Value": 3
             },
             "renameByName": {
-              "network": "ASN / organization",
-              "endpoint": "Endpoint",
               "hostname": "Host",
               "method": "Method",
-              "city": "City",
+              "endpoint": "Endpoint pattern",
               "Value": "Requests"
             }
           }
@@ -991,15 +654,99 @@
       ]
     },
     {
-      "id": 23,
-      "title": "Top endpoint patterns by ASN & city",
+      "id": 27,
+      "title": "P95 turnaround by endpoint",
       "type": "table",
-      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
+      "description": "Edge turnaround, not isolated backend execution time. Patterns can merge routes. Top 15 by P95.",
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(15,quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json turnaround_ms=\"turnaround_ms\" | unwrap turnaround_ms | __error__=\"\" [$__range]) by (method,endpoint))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "P95 latency",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "method": 0,
+              "endpoint": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "method": "Method",
+              "endpoint": "Endpoint pattern",
+              "Value": "P95 latency"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "P95 latency",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Top HTTP errors by endpoint",
+      "type": "table",
+      "description": "Received 4xx/5xx requests by endpoint and status code.",
       "gridPos": {
         "x": 12,
         "y": 37,
         "w": 12,
-        "h": 10
+        "h": 9
       },
       "datasource": {
         "type": "loki",
@@ -1008,7 +755,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(30,sum by (network,city,hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | __error__=\"\" | json asn=\"asn\",asn_display=\"asn_display\",city=\"city\"  | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | __error__=\"\" [$__range])))",
+          "expr": "topk(20,sum by (method,endpoint,status_code) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json status_class=\"status_class\",status_code=\"status_code\" | status_class=~\"4xx|5xx\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -1021,12 +768,20 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "short",
+          "decimals": 0
         },
         "overrides": []
       },
       "options": {
-        "showHeader": true
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Requests",
+            "desc": true
+          }
+        ]
       },
       "transformations": [
         {
@@ -1042,97 +797,15 @@
               "Time": true
             },
             "indexByName": {
-              "network": 0,
-              "city": 1,
-              "hostname": 2,
-              "method": 3,
-              "endpoint": 4,
-              "Value": 5
+              "method": 0,
+              "endpoint": 1,
+              "status_code": 2,
+              "Value": 3
             },
             "renameByName": {
-              "network": "ASN / organization",
-              "endpoint": "Endpoint",
-              "hostname": "Host",
               "method": "Method",
-              "city": "City",
-              "Value": "Requests"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Requests",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 24,
-      "title": "Endpoint classification coverage",
-      "type": "table",
-      "description": "Counts classified vs unclassified or missing paths. Historical events were not re-enriched.",
-      "gridPos": {
-        "x": 0,
-        "y": 47,
-        "w": 24,
-        "h": 5
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | label_format endpoint=`{{if .endpoint_kind}}{{.endpoint_kind}}{{else if eq .endpoint \"Missing path\"}}Missing path{{else if eq .endpoint \"Other / unclassified\"}}Unclassified (legacy){{else if .endpoint}}Approved route (legacy){{else}}Legacy / no endpoint{{end}}` | __error__=\"\" [$__range]))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "endpoint": 0,
-              "Value": 1
-            },
-            "renameByName": {
-              "network": "ASN / organization",
-              "endpoint": "Endpoint",
-              "hostname": "Host",
-              "method": "Method",
-              "city": "City",
+              "endpoint": "Endpoint pattern",
+              "status_code": "HTTP status",
               "Value": "Requests"
             }
           }
@@ -1157,7 +830,7 @@
       "description": "",
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 46,
         "w": 12,
         "h": 8
       },
@@ -1187,13 +860,13 @@
       "options": {}
     },
     {
-      "id": 9,
-      "title": "Response throughput",
+      "id": 15,
+      "title": "HTTP 4xx / 5xx rate",
       "type": "timeseries",
       "description": "",
       "gridPos": {
         "x": 12,
-        "y": 52,
+        "y": 46,
         "w": 12,
         "h": 8
       },
@@ -1204,9 +877,9 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [1m])) * 8",
+          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=~\"4xx|5xx\" | __error__=\"\" [1m]))",
           "queryType": "range",
-          "legendFormat": "",
+          "legendFormat": "{{status_class}}",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -1215,7 +888,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bps",
+          "unit": "reqps",
           "decimals": 2
         },
         "overrides": []
@@ -1229,7 +902,7 @@
       "description": "Not full client response or origin latency.",
       "gridPos": {
         "x": 0,
-        "y": 60,
+        "y": 54,
         "w": 12,
         "h": 8
       },
@@ -1259,13 +932,13 @@
       "options": {}
     },
     {
-      "id": 11,
-      "title": "Cache presence ratio • reported cacheable requests",
+      "id": 14,
+      "title": "P95 delivery lag",
       "type": "timeseries",
-      "description": "Only reported cacheable requests are eligible. Without cacheable requests the ratio is N/A, not zero.",
+      "description": "",
       "gridPos": {
         "x": 12,
-        "y": 60,
+        "y": 54,
         "w": 12,
         "h": 8
       },
@@ -1276,7 +949,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json cache_status=\"cache_status\",cacheable=\"cacheable\" | cacheable=\"1\" | cache_status=\"1\" | __error__=\"\" [5m])) or vector(0)) / sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json cache_status=\"cache_status\",cacheable=\"cacheable\" | cacheable=\"1\" | cache_status=~\"0|1\" | __error__=\"\" [5m]))",
+          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json ingestion_lag_seconds=\"ingestion_lag_seconds\",event_time_valid=\"event_time_valid\" | event_time_valid=\"true\" | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -1287,127 +960,12 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "decimals": 2,
-          "noValue": "N/A"
+          "unit": "s",
+          "decimals": 2
         },
         "overrides": []
       },
       "options": {}
-    },
-    {
-      "id": 12,
-      "title": "Top hostnames",
-      "type": "table",
-      "description": "",
-      "gridPos": {
-        "x": 0,
-        "y": 68,
-        "w": 12,
-        "h": 8
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(10,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" [$__range])))",
-          "queryType": "instant",
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          },
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "custom": {
-            "align": "auto"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Requests",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "hostname": 0,
-              "Value": 1
-            },
-            "renameByName": {
-              "hostname": "Hostname",
-              "Value": "Requests"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Requests",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ]
     },
     {
       "id": 13,
@@ -1415,9 +973,9 @@
       "type": "table",
       "description": "",
       "gridPos": {
-        "x": 12,
-        "y": 68,
-        "w": 12,
+        "x": 0,
+        "y": 62,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -1524,241 +1082,14 @@
       ]
     },
     {
-      "id": 14,
-      "title": "P95 delivery lag",
-      "type": "timeseries",
-      "description": "",
-      "gridPos": {
-        "x": 0,
-        "y": 76,
-        "w": 12,
-        "h": 7
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json ingestion_lag_seconds=\"ingestion_lag_seconds\",event_time_valid=\"event_time_valid\" | event_time_valid=\"true\" | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
-          "queryType": "range",
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 15,
-      "title": "HTTP 4xx / 5xx rate",
-      "type": "timeseries",
-      "description": "",
-      "gridPos": {
-        "x": 12,
-        "y": 76,
-        "w": 12,
-        "h": 7
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=~\"4xx|5xx\" | __error__=\"\" [1m]))",
-          "queryType": "range",
-          "legendFormat": "{{status_class}}",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "decimals": 2
-        },
-        "overrides": []
-      },
-      "options": {}
-    },
-    {
-      "id": 19,
-      "title": "Akamai edge countries serving Indonesian clients",
-      "type": "table",
-      "gridPos": {
-        "x": 0,
-        "y": 83,
-        "w": 24,
-        "h": 7
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(10,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "custom": {
-            "align": "auto"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Requests"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Requests",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "edge_country": 0,
-              "Value": 1
-            },
-            "renameByName": {
-              "edge_country": "Edge country",
-              "Value": "Requests"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Requests",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 16,
-      "title": "Recent Indonesian delivery records",
-      "type": "logs",
-      "description": "",
-      "gridPos": {
-        "x": 0,
-        "y": 98,
-        "w": 24,
-        "h": 10
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\"",
-          "queryType": "range",
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": 0
-        },
-        "overrides": []
-      },
-      "options": {
-        "showTime": true,
-        "showLabels": false,
-        "wrapLogMessage": false,
-        "enableLogDetails": true,
-        "sortOrder": "Descending"
-      }
-    },
-    {
       "id": 25,
       "title": "HTTP protocol distribution",
       "type": "table",
       "description": "",
       "gridPos": {
-        "x": 0,
-        "y": 90,
-        "w": 12,
+        "x": 8,
+        "y": 62,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -1865,14 +1196,14 @@
       ]
     },
     {
-      "id": 26,
-      "title": "Client location coverage",
+      "id": 12,
+      "title": "Top hostnames",
       "type": "table",
-      "description": "Counts classified vs unclassified or missing paths. Historical events were not re-enriched.",
+      "description": "",
       "gridPos": {
-        "x": 12,
-        "y": 90,
-        "w": 12,
+        "x": 16,
+        "y": 62,
+        "w": 8,
         "h": 8
       },
       "datasource": {
@@ -1882,7 +1213,120 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (location_quality) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json state=\"state\",city=\"city\" | label_format location_quality=`{{if .state}}Reported state{{else if eq .city \"JAKARTA\"}}Jakarta city fallback{{else if .city}}City only{{else}}Unknown location{{end}}` | __error__=\"\" [$__range]))",
+          "expr": "topk(10,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" [$__range])))",
+          "queryType": "instant",
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Requests",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "hostname": 0,
+              "Value": 1
+            },
+            "renameByName": {
+              "hostname": "Hostname",
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Delivery route evidence",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\"  | __error__=\"\" [$__range]))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -1956,11 +1400,11 @@
               "Time": true
             },
             "indexByName": {
-              "location_quality": 0,
+              "origin_route": 0,
               "Value": 1
             },
             "renameByName": {
-              "location_quality": "Location quality",
+              "origin_route": "Upstream evidence",
               "Value": "Requests"
             }
           }
@@ -1977,6 +1421,275 @@
           }
         }
       ]
+    },
+    {
+      "id": 19,
+      "title": "Akamai edge countries serving Indonesian clients",
+      "type": "table",
+      "gridPos": {
+        "x": 8,
+        "y": 70,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Requests",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "edge_country": 0,
+              "Value": 1
+            },
+            "renameByName": {
+              "edge_country": "Edge country",
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Endpoint classification coverage",
+      "type": "table",
+      "description": "Counts classified vs unclassified or missing paths. Historical events were not re-enriched.",
+      "gridPos": {
+        "x": 16,
+        "y": 70,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | label_format endpoint=`{{if .endpoint_kind}}{{.endpoint_kind}}{{else if eq .endpoint \"Missing path\"}}Missing path{{else if eq .endpoint \"Other / unclassified\"}}Unclassified (legacy){{else if .endpoint}}Approved route (legacy){{else}}Legacy / no endpoint{{end}}` | __error__=\"\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "endpoint": 0,
+              "Value": 1
+            },
+            "renameByName": {
+              "network": "ASN / organization",
+              "endpoint": "Endpoint",
+              "hostname": "Host",
+              "method": "Method",
+              "city": "City",
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Response throughput",
+      "type": "timeseries",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [1m])) * 8",
+          "queryType": "range",
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 16,
+      "title": "Recent Indonesian delivery records",
+      "type": "logs",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 84,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\"",
+          "queryType": "range",
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      }
     }
   ]
 }

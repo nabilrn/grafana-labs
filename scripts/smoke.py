@@ -134,8 +134,8 @@ print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion"
 command_center = json.loads((root / "grafana/akamai-traffic.json").read_text())
 panels = command_center["panels"]
 assert command_center["uid"] == "dg-akamai-traffic"
-assert len(panels) == 26 and len({p["id"] for p in panels}) == len(panels)
-assert {"geomap", "netsage-sankey-panel", "table", "logs", "stat", "timeseries"} <= {p["type"] for p in panels}
+assert len(panels) == 23 and len({p["id"] for p in panels}) == len(panels)
+assert {"netsage-sankey-panel", "table", "logs", "stat", "timeseries"} <= {p["type"] for p in panels}
 assert any(r["id"] == "netsage-sankey-panel" for r in command_center["__requires"])
 for i, p in enumerate(panels):
     a = p["gridPos"]
@@ -156,18 +156,15 @@ def test_panel_result(panel_id):
 assert sum(float(x["value"][1]) for x in test_panel_result(1)) == 1
 assert sum(float(x["value"][1]) for x in test_panel_result(4)) == 1000
 flow_rows = test_panel_result(21)
-assert len(flow_rows) == 1 and flow_rows[0]["metric"]["province"] == "JAWA BARAT" and flow_rows[0]["metric"]["network"] == "AS64500 · Documentation network (synthetic)", flow_rows
-assert flow_rows[0]["metric"]["origin_route"] == "Edge cache present", flow_rows
-map_rows = test_panel_result(5)
-assert len(map_rows) == 1 and map_rows[0]["metric"]["province"] == "JAWA BARAT", map_rows
-assert abs(float(map_rows[0]["metric"]["latitude"]) + 6.889) < 0.001 and abs(float(map_rows[0]["metric"]["longitude"]) - 107.64) < 0.001, map_rows
+assert len(flow_rows) == 1 and flow_rows[0]["metric"]["network"] == "AS64500 · Documentation network (synthetic)", flow_rows
+assert flow_rows[0]["metric"]["operation"] == "GET /api/products" and flow_rows[0]["metric"]["origin_route"] == "Edge cache present", flow_rows
 assert sum(float(x["value"][1]) for x in test_panel_result(20)) == 0
 endpoint_rows = test_panel_result(22)
 assert len(endpoint_rows) == 1 and endpoint_rows[0]["metric"]["endpoint"] == "/api/products" and float(endpoint_rows[0]["value"][1]) == 1, endpoint_rows
 client_rows = test_panel_result(23)
-assert len(client_rows) == 1 and client_rows[0]["metric"]["city"] == "BANDUNG", client_rows
+assert len(client_rows) == 1 and client_rows[0]["metric"]["network"] == "AS64500 · Documentation network (synthetic)" and client_rows[0]["metric"]["endpoint"] == "/api/products", client_rows
 print("PASS: ASN enrichment and approved endpoint rankings", flush=True)
-print("PASS: Indonesia-only totals, province coordinates, ASN flow and origin exclusion", flush=True)
+print("PASS: Indonesia-only totals, ASN-to-endpoint flow and origin exclusion", flush=True)
 
 # Execute every dashboard metric expression against Loki, not just JSON syntax.
 for dashboard_path in sorted((root / "grafana").glob("*.json")):
