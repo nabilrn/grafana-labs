@@ -110,7 +110,8 @@ def delivery(suffix, country, status, size, cache):
             "cacheStatus": cache, "cacheable": "1", "turnAroundTimeMSec": "12",
             "transferTimeMSec": "30", "reqPath": "api/products?private=never-store-raw" if country == "ID" else "never-store-raw", "cookie": "never-store-raw"}
 batch = [delivery("-cdn-id", "ID", 200, 1000, "1"), delivery("-cdn-us", "US", 503, 2000, "0")]
-expect("delivery gzip", post(ndjson(*batch), compressed=True), 200)
+expect("delivery plain", post(ndjson(batch[0])), 200)
+expect("delivery gzip", post(ndjson(batch[1]), compressed=True), 200)
 for attempt in range(60):
     traffic = query('{source="akamai",dataset="traffic"} |= "' + run + '"')
     if len(traffic) >= 2: break

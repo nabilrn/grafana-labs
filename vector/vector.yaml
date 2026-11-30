@@ -47,6 +47,7 @@ transforms:
     type: remap
     inputs: [datastream]
     drop_on_error: true
+    reroute_dropped: true
     source: |-
       received = now()
       payload, err = parse_json(.message)
@@ -91,8 +92,8 @@ transforms:
               as_labels = push(as_labels, key + " · " + name)
             }
           }
-          asn_name = join!(as_names, " / ")
-          asn_display = join!(as_labels, " / ")
+          asn_name = join(as_names, " / ")
+          asn_display = join(as_labels, " / ")
           host = downcase(to_string(payload.reqHost) ?? "")
           method = upcase(to_string(payload.reqMethod) ?? "")
           endpoint = "Missing path"
@@ -181,10 +182,16 @@ transforms:
         }
       }
 
+  sanitized_drop:
+    type: remap
+    inputs: [normalize.dropped]
+    source: |-
+      . = {"timestamp": now(), "dataset": "diagnostic", "reason": "normalization_error", "action": "unknown"}
+
 sinks:
   loki:
     type: loki
-    inputs: [normalize]
+    inputs: [normalize, sanitized_drop]
     endpoint: http://dg-loki:3100
     labels:
       source: akamai
