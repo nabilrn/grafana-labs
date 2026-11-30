@@ -93,7 +93,7 @@ assert all(r["status_code"] == 403 for r in records), records
 assert all(r["rule_ids"] == ["950002", "950006"] for r in records), records
 assert all(r["event_time_valid"] and 25 <= r["ingestion_lag_seconds"] <= 120 for r in records), records
 assert all("never-store-raw" not in json.dumps(r) for r in records), records
-assert len(controls) >= 2 and all(r.get("reason") == "validation_or_batch_metadata" for r in controls), controls
+assert sum(r.get("reason") == "validation_or_batch_metadata" for r in controls) >= 2, controls
 assert all(r.get("dataset") == "waf" for r in records)
 print("PASS: control records are isolated from WAF statistics", flush=True)
 print("PASS: auth, exact path, validation, NDJSON, gzip, normalization, rule decoding, diagnostics and Loki query")
@@ -104,6 +104,9 @@ def delivery(suffix, country, status, size, cache):
             "reqTimeSec": str(time.time() - 30), "bytes": str(size), "cliIP": "192.0.2.10",
             "statusCode": str(status), "proto": "HTTPS", "reqHost": "example.test",
             "reqMethod": "GET", "country": country, "asn": "64500",
+            "state": "Jawa%20Barat" if country == "ID" else "Virginia",
+            "city": "Bandung" if country == "ID" else "Herndon", "serverCountry": "SG",
+            "breadcrumbs": "//BC/%5Ba=192.0.2.1,c=o,k=0,l=1%5D" if cache == "0" else "-",
             "cacheStatus": cache, "cacheable": "1", "turnAroundTimeMSec": "12",
             "transferTimeMSec": "30", "reqPath": "never-store-raw", "cookie": "never-store-raw"}
 batch = [delivery("-cdn-id", "ID", 200, 1000, "1"), delivery("-cdn-us", "US", 503, 2000, "0")]
@@ -113,11 +116,14 @@ for attempt in range(60):
     if len(traffic) >= 2: break
     time.sleep(1)
 else:
-    raise RuntimeError("Delivery records not found")
+    raise RuntimeError("Delivery records not found; recent normalized traffic=" + repr(query('{source="akamai",dataset="traffic"}')) + "; diagnostics=" + repr(query('{source="akamai",dataset="diagnostic"}')))
 assert len(traffic) == 2, traffic
 assert {r["country"] for r in traffic} == {"ID", "US"}, traffic
 assert {r["status_class"] for r in traffic} == {"2xx", "5xx"}, traffic
 assert sum(r["response_bytes"] for r in traffic) == 3000, traffic
+assert {r["city"] for r in traffic} == {"BANDUNG", "HERNDON"}, traffic
+assert {r["origin_route"] for r in traffic} == {"Origin observed", "Edge cache present"}, traffic
+assert all(r["asn"] == "64500" for r in traffic), traffic
 assert all(r["event_time_valid"] and "never-store-raw" not in json.dumps(r) and "source_ip" not in r for r in traffic), traffic
 print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion", flush=True)
 

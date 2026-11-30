@@ -23,6 +23,8 @@ jobs:
         run: docker compose pull
       - name: Validate Vector config
         run: docker compose run --rm --no-deps vector validate --no-environment /etc/vector/vector.yaml
+      - name: Vector parser unit tests
+        run: docker compose run --rm --no-deps vector test /etc/vector/vector.yaml
       - name: Launch and verify Loki readiness
         run: |
           docker compose up -d

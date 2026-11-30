@@ -1,0 +1,108 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_LOKI",
+      "label": "DG Loki",
+      "description": "Existing Loki data source",
+      "type": "datasource",
+      "pluginId": "loki",
+      "pluginName": "Loki"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "loki",
+      "name": "Loki",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "netsage-sankey-panel",
+      "name": "Sankey Panel",
+      "version": ""
+    }
+  ],
+  "uid": "dg-akamai-flow",
+  "title": "DG Monitoring | Traffic Flow (Sankey plugin)",
+  "description": "Optional Sankey plugin; country to edge to observed upstream evidence. Not actual origin-side metrics.",
+  "tags": [
+    "akamai",
+    "cdn",
+    "traffic"
+  ],
+  "schemaVersion": 39,
+  "version": 2,
+  "timezone": "browser",
+  "refresh": "15s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Client country → Akamai edge → delivery evidence",
+      "type": "netsage-sankey-panel",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 15
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (country,edge,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json country=\"country\",edge=\"edge\",origin_route=\"origin_route\" | country!=\"\" | __error__=\"\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Requires NetSage Sankey plugin. Width represents observed client request count; origin breadcrumb indicates evidence, not actual origin RPS. Unknown is not a cache hit.",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "country": 0,
+              "edge": 1,
+              "origin_route": 2,
+              "Value": 3
+            },
+            "renameByName": {
+              "country": "Client country",
+              "edge": "Edge",
+              "origin_route": "Delivery evidence"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

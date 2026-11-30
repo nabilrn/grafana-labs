@@ -6,6 +6,7 @@ bash scripts/init.sh
 "$engine" compose -f compose.yaml config --quiet
 "$engine" compose -f compose.yaml pull
 "$engine" compose -f compose.yaml run --rm --no-deps vector validate --no-environment /etc/vector/vector.yaml
+"$engine" compose -f compose.yaml run --rm --no-deps vector test /etc/vector/vector.yaml
 proxy_attached=false
 if "$engine" inspect dg-vector >/dev/null 2>&1; then
   if "$engine" inspect dg-vector --format '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' | grep -qx mypaas-routing; then
