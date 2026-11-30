@@ -25,18 +25,18 @@
   ],
   "uid": "dg-akamai-traffic",
   "title": "DG Monitoring | Client & Endpoint Traffic",
-  "description": "Indonesia sampled delivery traffic: client ASN/organization, endpoint patterns, response status and edge turnaround. No geographic map. ASN is not an individual client.",
+  "description": "Indonesia sampled delivery traffic: client ASN/organization, endpoint patterns, response status and edge turnaround. No geographic map. ASN is not an individual client. Ranking panels show Top 3; default lookback 5 minutes and refresh 30 seconds.",
   "tags": [
     "akamai",
     "cdn",
     "traffic"
   ],
   "schemaVersion": 39,
-  "version": 7,
+  "version": 8,
   "timezone": "browser",
-  "refresh": "15s",
+  "refresh": "30s",
   "time": {
-    "from": "now-15m",
+    "from": "now-5m",
     "to": "now"
   },
   "panels": [
@@ -294,7 +294,7 @@
     },
     {
       "id": 21,
-      "title": "Top 15 client ASN → endpoint → delivery evidence",
+      "title": "Top 3 client ASN → endpoint → delivery evidence",
       "type": "netsage-sankey-panel",
       "gridPos": {
         "x": 0,
@@ -309,7 +309,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15,sum by (network,operation,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | json origin_route=\"origin_route\" | label_format operation=`{{.method}} {{.endpoint}}` | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (network,operation,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | json origin_route=\"origin_route\" | label_format operation=`{{.method}} {{.endpoint}}` | drop hostname,method,endpoint,asn,asn_display | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -335,7 +335,7 @@
         "monochrome": false,
         "nodeColor": "semi-dark-blue"
       },
-      "description": "Top 15 ASN, method/path and delivery evidence combinations only. Counts are sampled received requests; route patterns are not necessarily exact endpoints.",
+      "description": "Top 3 ASN, method/path and delivery evidence combinations only; sampled requests, not total traffic. Route patterns may merge distinct endpoints.",
       "transformations": [
         {
           "id": "labelsToFields",
@@ -367,7 +367,7 @@
     },
     {
       "id": 23,
-      "title": "Which endpoints each client ASN hits",
+      "title": "Top 3 client ASN & endpoint combinations",
       "type": "table",
       "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
       "gridPos": {
@@ -383,7 +383,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(30,sum by (network,hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (network,hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | drop asn,asn_display | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -455,7 +455,7 @@
     },
     {
       "id": 7,
-      "title": "Top client ASNs & organizations",
+      "title": "Top 3 client ASNs & organizations",
       "type": "table",
       "description": "ASN organization names: bgp.tools local CSV cache. Unknown organizations keep their ASN number.",
       "gridPos": {
@@ -471,7 +471,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (network) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json asn=\"asn\",asn_display=\"asn_display\" | asn!=\"\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (network) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json asn=\"asn\",asn_display=\"asn_display\" | asn!=\"\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | drop asn,asn_display | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -569,7 +569,7 @@
     },
     {
       "id": 22,
-      "title": "Most-hit endpoint patterns",
+      "title": "Top 3 most-hit endpoint patterns",
       "type": "table",
       "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
       "gridPos": {
@@ -585,7 +585,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(20,sum by (hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -655,7 +655,7 @@
     },
     {
       "id": 27,
-      "title": "P95 turnaround by endpoint",
+      "title": "Top 3 P95 turnaround by endpoint",
       "type": "table",
       "description": "Edge turnaround, not isolated backend execution time. Patterns can merge routes. Top 15 by P95.",
       "gridPos": {
@@ -671,7 +671,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(15,quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json turnaround_ms=\"turnaround_ms\" | unwrap turnaround_ms | __error__=\"\" [$__range]) by (method,endpoint))",
+          "expr": "topk(3,quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | drop hostname | json turnaround_ms=\"turnaround_ms\" | unwrap turnaround_ms | __error__=\"\" [$__range]) by (method,endpoint))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -739,7 +739,7 @@
     },
     {
       "id": 28,
-      "title": "Top HTTP errors by endpoint",
+      "title": "Top 3 HTTP errors by endpoint",
       "type": "table",
       "description": "Received 4xx/5xx requests by endpoint and status code.",
       "gridPos": {
@@ -755,7 +755,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(20,sum by (method,endpoint,status_code) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json status_class=\"status_class\",status_code=\"status_code\" | status_class=~\"4xx|5xx\" | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (method,endpoint,status_code) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json status_class=\"status_class\",status_code=\"status_code\" | status_class=~\"4xx|5xx\" | drop hostname,status_class | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -969,7 +969,7 @@
     },
     {
       "id": 13,
-      "title": "Top HTTP methods",
+      "title": "Top 3 HTTP methods",
       "type": "table",
       "description": "",
       "gridPos": {
@@ -985,7 +985,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (method) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json method=\"method\" | method!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (method) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json method=\"method\" | method!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -1083,7 +1083,7 @@
     },
     {
       "id": 25,
-      "title": "HTTP protocol distribution",
+      "title": "Top 3 HTTP protocols",
       "type": "table",
       "description": "",
       "gridPos": {
@@ -1099,7 +1099,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (protocol) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json protocol=\"protocol\" | protocol!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (protocol) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json protocol=\"protocol\" | protocol!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -1197,7 +1197,7 @@
     },
     {
       "id": 12,
-      "title": "Top hostnames",
+      "title": "Top 3 hostnames",
       "type": "table",
       "description": "",
       "gridPos": {
@@ -1213,7 +1213,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -1424,7 +1424,7 @@
     },
     {
       "id": 19,
-      "title": "Akamai edge countries serving Indonesian clients",
+      "title": "Top 3 Akamai edge countries",
       "type": "table",
       "gridPos": {
         "x": 8,
@@ -1439,7 +1439,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(3,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -1553,7 +1553,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | label_format endpoint=`{{if .endpoint_kind}}{{.endpoint_kind}}{{else if eq .endpoint \"Missing path\"}}Missing path{{else if eq .endpoint \"Other / unclassified\"}}Unclassified (legacy){{else if .endpoint}}Approved route (legacy){{else}}Legacy / no endpoint{{end}}` | __error__=\"\" [$__range]))",
+          "expr": "sum by (endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | label_format endpoint=`{{if .endpoint_kind}}{{.endpoint_kind}}{{else if eq .endpoint \"Missing path\"}}Missing path{{else if eq .endpoint \"Other / unclassified\"}}Unclassified (legacy){{else if .endpoint}}Approved route (legacy){{else}}Legacy / no endpoint{{end}}` | drop endpoint_kind | __error__=\"\" [$__range]))",
           "queryType": "instant",
           "instant": true,
           "range": false,
