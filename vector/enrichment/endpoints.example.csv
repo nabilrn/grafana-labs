@@ -1,0 +1,3 @@
+host,method,path,endpoint
+example.test,GET,/api/products,/api/products
+example.test,GET,/api/health,/api/health

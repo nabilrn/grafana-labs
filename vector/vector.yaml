@@ -1,4 +1,25 @@
 data_dir: /var/lib/vector
+enrichment_tables:
+  asn_names:
+    type: file
+    file:
+      path: /etc/vector/enrichment/asn.csv
+      encoding:
+        type: csv
+    schema:
+      asn: string
+      name: string
+  approved_endpoints:
+    type: file
+    file:
+      path: /etc/vector/enrichment/endpoints.csv
+      encoding:
+        type: csv
+    schema:
+      host: string
+      method: string
+      path: string
+      endpoint: string
 sources:
   datastream:
     type: http_server
@@ -58,6 +79,32 @@ transforms:
           if state == "-" { state = "" }
           asn = to_string(payload.asn) ?? ""
           if !match(asn, r'^[0-9]+(:[0-9]+)*$') { asn = "" }
+          as_names = []
+          as_labels = []
+          if asn != "" {
+            for_each(split(asn, ":")) -> |_i, number| {
+              key = "AS" + number
+              rec, lookup_err = get_enrichment_table_record("asn_names", {"asn": key})
+              name = "Unknown organization"
+              if lookup_err == null { name = to_string(rec.name) ?? "Unknown organization" }
+              as_names = push(as_names, name)
+              as_labels = push(as_labels, key + " · " + name)
+            }
+          }
+          asn_name = join!(as_names, " / ")
+          asn_display = join!(as_labels, " / ")
+          host = downcase(to_string(payload.reqHost) ?? "")
+          method = upcase(to_string(payload.reqMethod) ?? "")
+          endpoint = "Missing path"
+          raw_path = to_string(payload.reqPath) ?? ""
+          if payload.reqPath != null && raw_path != "-" {
+            endpoint = "Other / unclassified"
+            clean_path = split(raw_path, "?")[0] ?? ""
+            clean_path = split(clean_path, "#")[0] ?? ""
+            path = "/" + replace(clean_path, r'^/+', "")
+            route_row, route_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": path}, case_sensitive: true)
+            if route_err == null { endpoint = to_string(route_row.endpoint) ?? "Other / unclassified" }
+          }
           rid = to_string(payload.reqId) ?? ""
           if rid == "" { rid = to_string(payload.reqID) ?? "" }
           bytes = to_int(payload.bytes) ?? -1
@@ -72,11 +119,11 @@ transforms:
           if match(crumb, r'(^|[,\[])c=o([,\]]|$)') { route = "Origin observed" }
           . = {
             "timestamp": received, "dataset": "traffic", "action": "unknown",
-            "hostname": to_string(payload.reqHost) ?? "",
-            "method": to_string(payload.reqMethod) ?? "",
+            "hostname": host,
+            "method": method, "endpoint": endpoint,
             "status_code": status, "status_class": status_class,
             "request_id": rid, "country": country, "state": state, "city": city,
-            "asn": asn, "edge_country": upcase(to_string(payload.serverCountry) ?? ""),
+            "asn": asn, "asn_name": asn_name, "asn_display": asn_display, "edge_country": upcase(to_string(payload.serverCountry) ?? ""),
             "edge": "Akamai edge", "origin_route": route,
             "protocol": to_string(payload.proto) ?? "",
             "cp_code": to_string(payload.cp) ?? "", "stream_id": to_string(payload.streamId) ?? "",
@@ -171,7 +218,7 @@ tests:
       - insert_at: normalize
         type: log
         log_fields:
-          message: '{"reqTimeSec":"1795753016.123","statusCode":"200","reqHost":"example.test","reqId":"fixture-traffic","country":"ID","state":"Jawa%20Barat","city":"Bandung","asn":"64500","serverCountry":"SG","cacheStatus":"0","cacheable":"1","bytes":"123","breadcrumbs":"//BC/%5Ba=192.0.2.1,c=o,k=0,l=1,m=1%5D"}'
+          message: '{"reqTimeSec":"1795753016.123","statusCode":"200","reqHost":"example.test","reqId":"fixture-traffic","reqMethod":"GET","reqPath":"api/products?private=never-store-raw","country":"ID","state":"Jawa%20Barat","city":"Bandung","asn":"64500","serverCountry":"SG","cacheStatus":"0","cacheable":"1","bytes":"123","breadcrumbs":"//BC/%5Ba=192.0.2.1,c=o,k=0,l=1,m=1%5D"}'
     outputs:
       - extract_from: normalize
         conditions:
@@ -185,6 +232,8 @@ tests:
               assert_eq!(.origin_route, "Origin observed")
               assert_eq!(.status_class, "2xx")
               assert_eq!(.response_bytes, 123)
+              assert_eq!(.asn_name, "Documentation network (synthetic)")
+              assert_eq!(.endpoint, "/api/products")
   - name: "cache miss without breadcrumbs is unknown"
     inputs:
       - insert_at: normalize

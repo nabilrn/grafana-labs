@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p vector/enrichment
+for table in asn endpoints; do
+  if [[ ! -e "vector/enrichment/$table.csv" ]]; then
+    cp "vector/enrichment/$table.example.csv" "vector/enrichment/$table.csv"
+    chmod 644 "vector/enrichment/$table.csv"
+  fi
+done
 umask 077
 if [[ -e .env ]]; then
   echo '.env exists; preserving credentials.'

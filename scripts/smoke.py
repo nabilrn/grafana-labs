@@ -108,7 +108,7 @@ def delivery(suffix, country, status, size, cache):
             "city": "Bandung" if country == "ID" else "Herndon", "serverCountry": "SG",
             "breadcrumbs": "//BC/%5Ba=192.0.2.1,c=o,k=0,l=1%5D" if cache == "0" else "-",
             "cacheStatus": cache, "cacheable": "1", "turnAroundTimeMSec": "12",
-            "transferTimeMSec": "30", "reqPath": "never-store-raw", "cookie": "never-store-raw"}
+            "transferTimeMSec": "30", "reqPath": "api/products?private=never-store-raw" if country == "ID" else "never-store-raw", "cookie": "never-store-raw"}
 batch = [delivery("-cdn-id", "ID", 200, 1000, "1"), delivery("-cdn-us", "US", 503, 2000, "0")]
 expect("delivery gzip", post(ndjson(*batch), compressed=True), 200)
 for attempt in range(60):
@@ -123,7 +123,8 @@ assert {r["status_class"] for r in traffic} == {"2xx", "5xx"}, traffic
 assert sum(r["response_bytes"] for r in traffic) == 3000, traffic
 assert {r["city"] for r in traffic} == {"BANDUNG", "HERNDON"}, traffic
 assert {r["origin_route"] for r in traffic} == {"Origin observed", "Edge cache present"}, traffic
-assert all(r["asn"] == "64500" for r in traffic), traffic
+assert all(r["asn"] == "64500" and r["asn_name"] == "Documentation network (synthetic)" for r in traffic), traffic
+assert {r["endpoint"] for r in traffic} == {"/api/products", "Other / unclassified"}, traffic
 assert all(r["event_time_valid"] and "never-store-raw" not in json.dumps(r) and "source_ip" not in r for r in traffic), traffic
 print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion", flush=True)
 
@@ -131,7 +132,7 @@ print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion"
 command_center = json.loads((root / "grafana/akamai-traffic.json").read_text())
 panels = command_center["panels"]
 assert command_center["uid"] == "dg-akamai-traffic"
-assert len(panels) == 21 and len({p["id"] for p in panels}) == len(panels)
+assert len(panels) == 24 and len({p["id"] for p in panels}) == len(panels)
 assert {"geomap", "netsage-sankey-panel", "table", "logs", "stat", "timeseries"} <= {p["type"] for p in panels}
 assert any(r["id"] == "netsage-sankey-panel" for r in command_center["__requires"])
 for i, p in enumerate(panels):
@@ -153,12 +154,17 @@ def test_panel_result(panel_id):
 assert sum(float(x["value"][1]) for x in test_panel_result(1)) == 1
 assert sum(float(x["value"][1]) for x in test_panel_result(4)) == 1000
 flow_rows = test_panel_result(21)
-assert len(flow_rows) == 1 and flow_rows[0]["metric"]["province"] == "JAWA BARAT" and flow_rows[0]["metric"]["network"] == "AS64500", flow_rows
+assert len(flow_rows) == 1 and flow_rows[0]["metric"]["province"] == "JAWA BARAT" and flow_rows[0]["metric"]["network"] == "AS64500 · Documentation network (synthetic)", flow_rows
 assert flow_rows[0]["metric"]["origin_route"] == "Edge cache present", flow_rows
 map_rows = test_panel_result(5)
 assert len(map_rows) == 1 and map_rows[0]["metric"]["province"] == "JAWA BARAT", map_rows
 assert abs(float(map_rows[0]["metric"]["latitude"]) + 6.889) < 0.001 and abs(float(map_rows[0]["metric"]["longitude"]) - 107.64) < 0.001, map_rows
 assert sum(float(x["value"][1]) for x in test_panel_result(20)) == 0
+endpoint_rows = test_panel_result(22)
+assert len(endpoint_rows) == 1 and endpoint_rows[0]["metric"]["endpoint"] == "/api/products" and float(endpoint_rows[0]["value"][1]) == 1, endpoint_rows
+client_rows = test_panel_result(23)
+assert len(client_rows) == 1 and client_rows[0]["metric"]["city"] == "BANDUNG", client_rows
+print("PASS: ASN enrichment and approved endpoint rankings", flush=True)
 print("PASS: Indonesia-only totals, province coordinates, ASN flow and origin exclusion", flush=True)
 
 # Execute every dashboard metric expression against Loki, not just JSON syntax.

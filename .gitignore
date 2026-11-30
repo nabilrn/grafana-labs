@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 *.log
 *.tar
+
+vector/enrichment/asn.csv
+vector/enrichment/endpoints.csv
