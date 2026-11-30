@@ -99,8 +99,7 @@ transforms:
           raw_path = to_string(payload.reqPath) ?? ""
           if payload.reqPath != null && raw_path != "-" {
             endpoint = "Other / unclassified"
-            clean_path = split(raw_path, "?")[0] ?? ""
-            clean_path = split(clean_path, "#")[0] ?? ""
+            clean_path = replace(raw_path, r'[?#].*$', "")
             path = "/" + replace(clean_path, r'^/+', "")
             route_row, route_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": path}, case_sensitive: true)
             if route_err == null { endpoint = to_string(route_row.endpoint) ?? "Other / unclassified" }
