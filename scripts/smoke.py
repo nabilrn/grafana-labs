@@ -125,7 +125,8 @@ assert sum(r["response_bytes"] for r in traffic) == 3000, traffic
 assert {r["city"] for r in traffic} == {"BANDUNG", "HERNDON"}, traffic
 assert {r["origin_route"] for r in traffic} == {"Origin observed", "Edge cache present"}, traffic
 assert all(r["asn"] == "64500" and r["asn_name"] == "Documentation network (synthetic)" for r in traffic), traffic
-assert {r["endpoint"] for r in traffic} == {"/api/products", "Other / unclassified"}, traffic
+assert {r["endpoint"] for r in traffic} == {"/api/products", "/:segment"}, traffic
+assert {r["endpoint_kind"] for r in traffic} == {"Approved route", "Normalized pattern"}, traffic
 assert all(r["event_time_valid"] and "never-store-raw" not in json.dumps(r) and "source_ip" not in r for r in traffic), traffic
 print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion", flush=True)
 
@@ -133,7 +134,7 @@ print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion"
 command_center = json.loads((root / "grafana/akamai-traffic.json").read_text())
 panels = command_center["panels"]
 assert command_center["uid"] == "dg-akamai-traffic"
-assert len(panels) == 24 and len({p["id"] for p in panels}) == len(panels)
+assert len(panels) == 26 and len({p["id"] for p in panels}) == len(panels)
 assert {"geomap", "netsage-sankey-panel", "table", "logs", "stat", "timeseries"} <= {p["type"] for p in panels}
 assert any(r["id"] == "netsage-sankey-panel" for r in command_center["__requires"])
 for i, p in enumerate(panels):

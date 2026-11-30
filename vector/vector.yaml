@@ -97,14 +97,16 @@ transforms:
           host = downcase(to_string(payload.reqHost) ?? "")
           method = upcase(to_string(payload.reqMethod) ?? "")
           endpoint = "Missing path"
+          endpoint_kind = "Missing path"
           raw_path = to_string(payload.reqPath) ?? ""
-          if payload.reqPath != null && raw_path != "-" {
+          if payload.reqPath != null && raw_path != "-" && raw_path != "" {
             endpoint = "Other / unclassified"
             clean_path = replace(raw_path, r'[?#].*$', "")
             path = "/" + replace(clean_path, r'^/+', "")
             route_row, route_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": path}, case_sensitive: true)
             if route_err == null {
               endpoint = to_string(route_row.endpoint) ?? "Other / unclassified"
+              endpoint_kind = "Approved route"
             } else {
               # Only match approved templates after normalizing complete ID segments.
               # Never persist arbitrary request paths or segments.
@@ -119,8 +121,31 @@ transforms:
               template_path = join(parts, "/")
               if template_path != path {
                 template_row, template_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": template_path}, case_sensitive: true)
-                if template_err == null { endpoint = to_string(template_row.endpoint) ?? "Other / unclassified" }
+                if template_err == null {
+                  endpoint = to_string(template_row.endpoint) ?? "Other / unclassified"
+                  endpoint_kind = "Approved route"
+                }
               }
+            }
+            # Only fixed generic vocabulary survives automatic grouping.
+            # Never persist arbitrary path segments, query values or identifiers.
+            if endpoint_kind != "Approved route" {
+              safe_words = ["api", "rest", "v1", "v2", "v3", "v4", "v5", "auth", "login", "logout", "refresh", "token", "register", "registration", "verify", "verification", "otp", "health", "healthcheck", "status", "user", "users", "profile", "product", "products", "price", "prices", "gold", "order", "orders", "transaction", "transactions", "payment", "payments", "balance", "balances", "account", "accounts", "checkout", "history", "detail", "list", "search", "create", "update", "delete", "confirm", "cancel", "callback", "webhook", "public", "service", "services", "company", "companies", "companyservice", "customer", "customers", "cart", "inventory", "stock", "catalog", "notification", "notifications", "session", "sessions", "config", "settings", "version", "info", "summary"]
+              safe_parts = []
+              for_each(split(path, "/")) -> |_i, segment| {
+                if segment != "" && length(safe_parts) < 8 {
+                  if match(segment, r'^[0-9]+$') || match(segment, r'(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') {
+                    safe_parts = push(safe_parts, ":id")
+                  } else if includes(safe_words, segment) {
+                    safe_parts = push(safe_parts, segment)
+                  } else {
+                    safe_parts = push(safe_parts, ":segment")
+                  }
+                }
+              }
+              endpoint = "/" + join(safe_parts, "/")
+              if length(split(path, "/")) > 9 { endpoint = endpoint + "/:tail" }
+              endpoint_kind = "Normalized pattern"
             }
           }
           rid = to_string(payload.reqId) ?? ""
@@ -138,7 +163,7 @@ transforms:
           . = {
             "timestamp": received, "dataset": "traffic", "action": "unknown",
             "hostname": host,
-            "method": method, "endpoint": endpoint,
+            "method": method, "endpoint": endpoint, "endpoint_kind": endpoint_kind,
             "status_code": status, "status_class": status_class,
             "request_id": rid, "country": country, "state": state, "city": city,
             "asn": asn, "asn_name": asn_name, "asn_display": asn_display, "edge_country": upcase(to_string(payload.serverCountry) ?? ""),
@@ -339,7 +364,24 @@ tests:
           - type: vrl
             source: |-
               assert_eq!(.dataset, "traffic")
-              assert_eq!(.endpoint, "Other / unclassified")
+              assert_eq!(.endpoint, "/api/:segment/:id/:segment")
+              assert_eq!(.endpoint_kind, "Normalized pattern")
               assert!(!contains(encode_json(.), "never-store-raw"))
               assert!(!contains(encode_json(.), "928371"))
               assert!(!contains(encode_json(.), "123e4567"))
+  - name: "automatic grouping hides arbitrary identifier and query"
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"reqTimeSec":"1795753016.123","statusCode":"200","reqHost":"example.test","reqMethod":"POST","reqPath":"/api/v2/orders/123456/SECRETABC?token=never-store-raw","country":"ID","city":"JAKARTA","asn":"64500"}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "/api/v2/orders/:id/:segment")
+              assert_eq!(.endpoint_kind, "Normalized pattern")
+              assert!(!contains(encode_json(.), "SECRETABC"))
+              assert!(!contains(encode_json(.), "123456"))
+              assert!(!contains(encode_json(.), "never-store-raw"))
