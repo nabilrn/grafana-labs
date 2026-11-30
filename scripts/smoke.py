@@ -127,6 +127,21 @@ assert all(r["asn"] == "64500" for r in traffic), traffic
 assert all(r["event_time_valid"] and "never-store-raw" not in json.dumps(r) and "source_ip" not in r for r in traffic), traffic
 print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion", flush=True)
 
+# Validate the integrated dashboard layout and plugin dependency.
+command_center = json.loads((root / "grafana/akamai-traffic.json").read_text())
+panels = command_center["panels"]
+assert command_center["uid"] == "dg-akamai-traffic"
+assert len(panels) == 21 and len({p["id"] for p in panels}) == len(panels)
+assert {"geomap", "netsage-sankey-panel", "table", "logs", "stat", "timeseries"} <= {p["type"] for p in panels}
+assert any(r["id"] == "netsage-sankey-panel" for r in command_center["__requires"])
+for i, p in enumerate(panels):
+    a = p["gridPos"]
+    assert 0 <= a["x"] < 24 and a["x"] + a["w"] <= 24 and a["y"] >= 0 and a["h"] > 0 and a["w"] > 0
+    for q in panels[i+1:]:
+        b = q["gridPos"]
+        assert a["x"]+a["w"] <= b["x"] or b["x"]+b["w"] <= a["x"] or a["y"]+a["h"] <= b["y"] or b["y"]+b["h"] <= a["y"], (p["title"], q["title"])
+print("PASS: single dashboard layout, unique panels, map and Sankey dependency", flush=True)
+
 # Execute every dashboard metric expression against Loki, not just JSON syntax.
 for dashboard_path in sorted((root / "grafana").glob("*.json")):
     dashboard = json.loads(dashboard_path.read_text())

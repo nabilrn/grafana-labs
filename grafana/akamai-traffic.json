@@ -15,18 +15,24 @@
       "id": "loki",
       "name": "Loki",
       "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "netsage-sankey-panel",
+      "name": "Sankey Panel",
+      "version": ""
     }
   ],
   "uid": "dg-akamai-traffic",
-  "title": "DG Monitoring | Akamai Traffic",
-  "description": "CDN Delivery Products only. Counts observed edge HTTP records by ingestion time; country-level approximate map. No WAF block inference.",
+  "title": "DG Monitoring | Akamai Traffic Command Center",
+  "description": "One dashboard for CDN Delivery Products: traffic KPIs, Sankey flow, geographic country map, ASN/state/city table, performance and delivery logs. Counts observed client records by receipt time; origin breadcrumbs are evidence, not origin-side RPS. NetSage Sankey plugin required for the flow panel only. WAF remains a separate legacy dashboard and is not required.",
   "tags": [
     "akamai",
     "cdn",
     "traffic"
   ],
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "timezone": "browser",
   "refresh": "15s",
   "time": {
@@ -42,7 +48,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 4
       },
       "datasource": {
@@ -88,9 +94,9 @@
       "type": "stat",
       "description": "",
       "gridPos": {
-        "x": 6,
+        "x": 5,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 4
       },
       "datasource": {
@@ -131,14 +137,61 @@
       }
     },
     {
+      "id": 20,
+      "title": "Requests with origin breadcrumb",
+      "type": "stat",
+      "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json origin_route=\"origin_route\" | origin_route=\"Origin observed\" | __error__=\"\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "description": "Count of observed client records containing an origin breadcrumb, not measured origin request count."
+    },
+    {
       "id": 3,
       "title": "HTTP 5xx • received",
       "type": "stat",
       "description": "",
       "gridPos": {
-        "x": 12,
+        "x": 15,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
       "datasource": {
@@ -184,9 +237,9 @@
       "type": "stat",
       "description": "Not billed bytes.",
       "gridPos": {
-        "x": 18,
+        "x": 19,
         "y": 0,
-        "w": 6,
+        "w": 5,
         "h": 4
       },
       "datasource": {
@@ -227,13 +280,86 @@
       }
     },
     {
+      "id": 21,
+      "title": "Traffic flow • Client country → Akamai edge → upstream evidence",
+      "type": "netsage-sankey-panel",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (country,edge,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json country=\"country\",edge=\"edge\",origin_route=\"origin_route\" | country!=\"\" | __error__=\"\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "valueField": "Requests",
+        "nodeWidth": 18,
+        "nodePadding": 14,
+        "labelSize": 12,
+        "iteration": 32,
+        "monochrome": false,
+        "nodeColor": "semi-dark-blue"
+      },
+      "description": "Requires NetSage Sankey plugin. Width represents observed client request count; origin breadcrumb indicates evidence, not actual origin RPS. Unknown is not a cache hit. Country codes are the client origin; this panel excludes unknown country records.",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "country": 0,
+              "edge": 1,
+              "origin_route": 2,
+              "Value": 3
+            },
+            "renameByName": {
+              "country": "Client country",
+              "edge": "Edge",
+              "origin_route": "Delivery evidence",
+              "Value": "Requests"
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": 5,
       "title": "Traffic geography • requests by country",
       "type": "geomap",
       "description": "Approximate country markers; not exact IP locations.",
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 16,
         "w": 16,
         "h": 12
       },
@@ -329,7 +455,7 @@
       "description": "",
       "gridPos": {
         "x": 16,
-        "y": 4,
+        "y": 16,
         "w": 8,
         "h": 6
       },
@@ -377,7 +503,7 @@
       "description": "",
       "gridPos": {
         "x": 16,
-        "y": 10,
+        "y": 22,
         "w": 8,
         "h": 6
       },
@@ -419,13 +545,100 @@
       }
     },
     {
+      "id": 17,
+      "title": "Top ASN • country / state / city",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 15,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(25,sum by (asn,country,state,city) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json asn=\"asn\",country=\"country\",state=\"state\",city=\"city\" | asn!=\"\" | __error__=\"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{asn}} · {{country}} · {{state}} · {{city}}",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "reduce",
+          "options": {
+            "mode": "seriesToRows",
+            "reducers": [
+              "sum"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Delivery route evidence",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 15,
+        "y": 28,
+        "w": 9,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json origin_route=\"origin_route\"  | __error__=\"\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{origin_route}}",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
       "id": 8,
       "title": "HTTP request rate by status class",
       "type": "timeseries",
       "description": "",
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -461,7 +674,7 @@
       "description": "",
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -497,7 +710,7 @@
       "description": "Not full client response or origin latency.",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 45,
         "w": 12,
         "h": 8
       },
@@ -533,7 +746,7 @@
       "description": "Object present at edge, not guaranteed served from cache.",
       "gridPos": {
         "x": 12,
-        "y": 24,
+        "y": 45,
         "w": 12,
         "h": 8
       },
@@ -569,7 +782,7 @@
       "description": "",
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 53,
         "w": 12,
         "h": 8
       },
@@ -617,7 +830,7 @@
       "description": "",
       "gridPos": {
         "x": 12,
-        "y": 32,
+        "y": 53,
         "w": 12,
         "h": 8
       },
@@ -665,7 +878,7 @@
       "description": "",
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 61,
         "w": 12,
         "h": 7
       },
@@ -701,7 +914,7 @@
       "description": "",
       "gridPos": {
         "x": 12,
-        "y": 40,
+        "y": 61,
         "w": 12,
         "h": 7
       },
@@ -731,13 +944,51 @@
       "options": {}
     },
     {
+      "id": 19,
+      "title": "Top Akamai edge countries",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{edge_country}}",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
       "id": 16,
       "title": "Recent delivery records",
       "type": "logs",
       "description": "",
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 75,
         "w": 24,
         "h": 10
       },
@@ -771,178 +1022,6 @@
         "enableLogDetails": true,
         "sortOrder": "Descending"
       }
-    },
-    {
-      "id": 17,
-      "title": "Top ASN • country / state / city",
-      "type": "table",
-      "gridPos": {
-        "x": 0,
-        "y": 57,
-        "w": 14,
-        "h": 9
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(25,sum by (asn,country,state,city) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json asn=\"asn\",country=\"country\",state=\"state\",city=\"city\" | asn!=\"\" | __error__=\"\" [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{asn}} · {{country}} · {{state}} · {{city}}",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      },
-      "transformations": [
-        {
-          "id": "reduce",
-          "options": {
-            "mode": "seriesToRows",
-            "reducers": [
-              "sum"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "id": 18,
-      "title": "Delivery route evidence",
-      "type": "bargauge",
-      "gridPos": {
-        "x": 14,
-        "y": 57,
-        "w": 10,
-        "h": 9
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json origin_route=\"origin_route\"  | __error__=\"\" [$__range]))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{origin_route}}",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      }
-    },
-    {
-      "id": 19,
-      "title": "Top Akamai edge countries",
-      "type": "bargauge",
-      "gridPos": {
-        "x": 0,
-        "y": 66,
-        "w": 12,
-        "h": 7
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "topk(10,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{edge_country}}",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      }
-    },
-    {
-      "id": 20,
-      "title": "Requests with origin breadcrumb",
-      "type": "stat",
-      "gridPos": {
-        "x": 12,
-        "y": 66,
-        "w": 12,
-        "h": 7
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "${DS_LOKI}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json origin_route=\"origin_route\" | origin_route=\"Origin observed\" | __error__=\"\" [$__range])) or vector(0)",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "",
-          "datasource": {
-            "type": "loki",
-            "uid": "${DS_LOKI}"
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      },
-      "description": "Count of observed client records containing an origin breadcrumb, not measured origin request count."
     }
   ]
 }
