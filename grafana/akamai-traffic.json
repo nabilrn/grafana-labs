@@ -24,15 +24,15 @@
     }
   ],
   "uid": "dg-akamai-traffic",
-  "title": "DG Monitoring | Akamai Traffic Command Center",
-  "description": "One dashboard for CDN Delivery Products: traffic KPIs, Sankey flow, geographic country map, ASN/state/city table, performance and delivery logs. Counts observed client records by receipt time; origin breadcrumbs are evidence, not origin-side RPS. NetSage Sankey plugin required for the flow panel only. WAF remains a separate legacy dashboard and is not required.",
+  "title": "DG Monitoring | Indonesia Traffic Command Center",
+  "description": "Indonesia-only client geography (country=ID). Sankey province → ASN → Akamai edge → observed upstream, province markers, ASN/city table and traffic KPIs. The edge/origin can be outside Indonesia; non-ID records remain in Loki. Missing country is excluded. Province reference points are not client GPS. Origin breadcrumbs are evidence only. NetSage plugin required for flow.",
   "tags": [
     "akamai",
     "cdn",
     "traffic"
   ],
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "timezone": "browser",
   "refresh": "15s",
   "time": {
@@ -42,7 +42,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "HTTP requests • received",
+      "title": "Indonesia HTTP requests",
       "type": "stat",
       "description": "",
       "gridPos": {
@@ -58,7 +58,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"}[$__range])) or vector(0)",
+          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\"[$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -90,7 +90,7 @@
     },
     {
       "id": 2,
-      "title": "Requests/sec • 1m",
+      "title": "Indonesia RPS • 1m",
       "type": "stat",
       "description": "",
       "gridPos": {
@@ -106,7 +106,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"}[1m])) or vector(0)",
+          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\"[1m])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -138,7 +138,7 @@
     },
     {
       "id": 20,
-      "title": "Requests with origin breadcrumb",
+      "title": "Indonesia requests with origin breadcrumb",
       "type": "stat",
       "gridPos": {
         "x": 10,
@@ -153,7 +153,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json origin_route=\"origin_route\" | origin_route=\"Origin observed\" | __error__=\"\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\" | origin_route=\"Origin observed\" | __error__=\"\" [$__range])) or vector(0)",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -201,7 +201,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json status_class=\"status_class\" | status_class=\"5xx\" | __error__=\"\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=\"5xx\" | __error__=\"\" [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -249,7 +249,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(sum_over_time({source=\"akamai\",dataset=\"traffic\"} | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [$__range]))",
+          "expr": "sum(sum_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [$__range]))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -281,7 +281,7 @@
     },
     {
       "id": 21,
-      "title": "Traffic flow • Client country → Akamai edge → upstream evidence",
+      "title": "Indonesia traffic flow • Province → ASN → Akamai → origin evidence",
       "type": "netsage-sankey-panel",
       "gridPos": {
         "x": 0,
@@ -296,7 +296,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (country,edge,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json country=\"country\",edge=\"edge\",origin_route=\"origin_route\" | country!=\"\" | __error__=\"\" [$__range]))",
+          "expr": "topk(100,sum by (province,network,edge,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json state=\"state\",asn=\"asn\",edge=\"edge\",origin_route=\"origin_route\"  | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | label_format network=`{{if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -322,7 +322,7 @@
         "monochrome": false,
         "nodeColor": "semi-dark-blue"
       },
-      "description": "Requires NetSage Sankey plugin. Width represents observed client request count; origin breadcrumb indicates evidence, not actual origin RPS. Unknown is not a cache hit. Country codes are the client origin; this panel excludes unknown country records.",
+      "description": "Top 100 observed province/ASN/route combinations by client requests. Includes missing province/ASN as Unknown. Origin observed is breadcrumb evidence, not independently measured origin RPS. Other traffic omitted from this visual only; KPIs count all observed Indonesian traffic.",
       "transformations": [
         {
           "id": "labelsToFields",
@@ -337,15 +337,17 @@
               "Time": true
             },
             "indexByName": {
-              "country": 0,
-              "edge": 1,
-              "origin_route": 2,
-              "Value": 3
+              "province": 0,
+              "network": 1,
+              "edge": 2,
+              "origin_route": 3,
+              "Value": 4
             },
             "renameByName": {
-              "country": "Client country",
-              "edge": "Edge",
-              "origin_route": "Delivery evidence",
+              "province": "Client province",
+              "network": "ASN",
+              "edge": "Akamai edge",
+              "origin_route": "Upstream evidence",
               "Value": "Requests"
             }
           }
@@ -354,9 +356,9 @@
     },
     {
       "id": 5,
-      "title": "Traffic geography • requests by country",
+      "title": "Indonesia • requests by province",
       "type": "geomap",
-      "description": "Approximate country markers; not exact IP locations.",
+      "description": "Province-level reference points from countries-states-cities-database via ListBase (2026-04), rounded to 3 decimals. Markers represent aggregated province traffic, not client GPS. Unknown or unmapped state names are excluded from this map but remain in the tables and flow. https://www.listbase.org/en/reference/id-administrative-divisions/",
       "gridPos": {
         "x": 0,
         "y": 16,
@@ -370,9 +372,9 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json country=\"country\" | country=~\"[A-Z]{2}\" | __error__=\"\" [$__range]))",
+          "expr": "sum by (province,latitude,longitude) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json state=\"state\"  | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | label_format latitude=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}4.369{{else if eq .state \"BALI\"}}-8.227{{else if eq .state \"BANTEN\"}}-6.445{{else if eq .state \"BENGKULU\"}}-3.793{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}-7.978{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}-6.175{{else if eq .state \"GORONTALO\"}}0.544{{else if eq .state \"JAMBI\"}}-1.63{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}-6.889{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}-7.303{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}-7.698{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}-0.132{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}-2.929{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}-1.5{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}0.788{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}3.024{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}-2.705{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}-0.155{{else if eq .state \"LAMPUNG\"}}-4.856{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}-3.119{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}0.63{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}-8.789{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}-8.566{{else if eq .state \"PAPUA\"}}-2.475{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}-2.855{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}-1.099{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}-4.248{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}-6.501{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}-3.864{{else if eq .state \"RIAU\"}}1.05{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}-2.497{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}-3.645{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}-1.694{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}-3.549{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}0.656{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}-0.583{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}-3.219{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}2.192{{else}}{{end}}`,longitude=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}97.025{{else if eq .state \"BALI\"}}115.192{{else if eq .state \"BANTEN\"}}106.138{{else if eq .state \"BENGKULU\"}}102.261{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}110.367{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}106.827{{else if eq .state \"GORONTALO\"}}123.057{{else if eq .state \"JAMBI\"}}103.608{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}107.64{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}110.004{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}112.491{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}111.097{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}115.37{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}113.29{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}116.242{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}116.205{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}106.359{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}104.58{{else if eq .state \"LAMPUNG\"}}105.027{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}129.421{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}127.972{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}117.146{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}120.698{{else if eq .state \"PAPUA\"}}138.085{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}133.474{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}131.353{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}139.373{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}139.384{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}136.373{{else if eq .state \"RIAU\"}}101.655{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}119.392{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}119.947{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}120.809{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}121.728{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}124.09{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}100.613{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}104.408{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}99.381{{else}}{{end}}` | latitude!=\"\" | longitude!=\"\" | __error__=\"\" [$__range]))",
           "queryType": "instant",
-          "legendFormat": "{{country}}",
+          "legendFormat": "",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -390,10 +392,10 @@
       },
       "options": {
         "view": {
-          "id": "zero",
-          "lat": 0,
-          "lon": 0,
-          "zoom": 1
+          "id": "coords",
+          "lat": -2.5,
+          "lon": 118,
+          "zoom": 4
         },
         "basemap": {
           "type": "default",
@@ -408,17 +410,17 @@
         "layers": [
           {
             "type": "markers",
-            "name": "Requests by country",
+            "name": "Province request volume",
             "location": {
-              "mode": "lookup",
-              "lookup": "Field",
-              "gazetteer": "public/gazetteer/countries.json"
+              "mode": "coords",
+              "latitude": "latitude",
+              "longitude": "longitude"
             },
             "config": {
               "showLegend": true,
               "style": {
                 "size": {
-                  "field": "Total",
+                  "field": "Requests",
                   "fixed": 8,
                   "min": 6,
                   "max": 35
@@ -438,11 +440,40 @@
       },
       "transformations": [
         {
-          "id": "reduce",
+          "id": "labelsToFields",
           "options": {
-            "mode": "seriesToRows",
-            "reducers": [
-              "sum"
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "province": 0,
+              "latitude": 1,
+              "longitude": 2,
+              "Value": 3
+            },
+            "renameByName": {
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "latitude",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "longitude",
+                "destinationType": "number"
+              }
             ]
           }
         }
@@ -450,7 +481,7 @@
     },
     {
       "id": 6,
-      "title": "Top countries",
+      "title": "Top Indonesian provinces",
       "type": "bargauge",
       "description": "",
       "gridPos": {
@@ -466,9 +497,9 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json country=\"country\" | country!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(10,sum by (province) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json state=\"state\"  | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | __error__=\"\" [$__range])))",
           "queryType": "instant",
-          "legendFormat": "{{country}}",
+          "legendFormat": "{{province}}",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -498,7 +529,7 @@
     },
     {
       "id": 7,
-      "title": "Top ASNs",
+      "title": "Top Indonesian client ASNs",
       "type": "bargauge",
       "description": "",
       "gridPos": {
@@ -514,7 +545,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (asn) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json asn=\"asn\" | asn!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(10,sum by (asn) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json asn=\"asn\" | asn!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{asn}}",
           "datasource": {
@@ -546,7 +577,7 @@
     },
     {
       "id": 17,
-      "title": "Top ASN • country / state / city",
+      "title": "Top ASN • province / city",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -561,11 +592,11 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(25,sum by (asn,country,state,city) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json asn=\"asn\",country=\"country\",state=\"state\",city=\"city\" | asn!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(25,sum by (asn,province,city) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json asn=\"asn\",state=\"state\",city=\"city\"  | label_format province=`{{if eq .state \"ACEH\" \"NANGGROE ACEH DARUSSALAM\" \"SPECIAL REGION OF ACEH\"}}ACEH{{else if eq .state \"BALI\"}}BALI{{else if eq .state \"BANTEN\"}}BANTEN{{else if eq .state \"BENGKULU\"}}BENGKULU{{else if eq .state \"DI YOGYAKARTA\" \"YOGYAKARTA\" \"SPECIAL REGION OF YOGYAKARTA\" \"DAERAH ISTIMEWA YOGYAKARTA\" \"D I YOGYAKARTA\"}}DI YOGYAKARTA{{else if eq .state \"DKI JAKARTA\" \"JAKARTA\" \"JAKARTA RAYA\" \"DAERAH KHUSUS IBUKOTA JAKARTA\" \"JAKARTA SPECIAL CAPITAL REGION\" \"D K I JAKARTA\"}}DKI JAKARTA{{else if eq .state \"GORONTALO\"}}GORONTALO{{else if eq .state \"JAMBI\"}}JAMBI{{else if eq .state \"JAWA BARAT\" \"WEST JAVA\"}}JAWA BARAT{{else if eq .state \"JAWA TENGAH\" \"CENTRAL JAVA\"}}JAWA TENGAH{{else if eq .state \"JAWA TIMUR\" \"EAST JAVA\"}}JAWA TIMUR{{else if eq .state \"KALIMANTAN BARAT\" \"WEST KALIMANTAN\" \"WEST BORNEO\"}}KALIMANTAN BARAT{{else if eq .state \"KALIMANTAN SELATAN\" \"SOUTH KALIMANTAN\" \"SOUTH BORNEO\"}}KALIMANTAN SELATAN{{else if eq .state \"KALIMANTAN TENGAH\" \"CENTRAL KALIMANTAN\" \"CENTRAL BORNEO\"}}KALIMANTAN TENGAH{{else if eq .state \"KALIMANTAN TIMUR\" \"EAST KALIMANTAN\" \"EAST BORNEO\"}}KALIMANTAN TIMUR{{else if eq .state \"KALIMANTAN UTARA\" \"NORTH KALIMANTAN\" \"NORTH BORNEO\"}}KALIMANTAN UTARA{{else if eq .state \"KEPULAUAN BANGKA BELITUNG\" \"BANGKA BELITUNG\" \"BANGKA BELITUNG ISLANDS\"}}KEPULAUAN BANGKA BELITUNG{{else if eq .state \"KEPULAUAN RIAU\" \"RIAU ISLANDS\"}}KEPULAUAN RIAU{{else if eq .state \"LAMPUNG\"}}LAMPUNG{{else if eq .state \"MALUKU\" \"MOLUCCAS\"}}MALUKU{{else if eq .state \"MALUKU UTARA\" \"NORTH MALUKU\" \"NORTH MOLUCCAS\"}}MALUKU UTARA{{else if eq .state \"NUSA TENGGARA BARAT\" \"WEST NUSA TENGGARA\" \"WEST NUSA TENGGARA PROVINCE\" \"NTB\"}}NUSA TENGGARA BARAT{{else if eq .state \"NUSA TENGGARA TIMUR\" \"EAST NUSA TENGGARA\" \"NTT\"}}NUSA TENGGARA TIMUR{{else if eq .state \"PAPUA\"}}PAPUA{{else if eq .state \"PAPUA BARAT\" \"WEST PAPUA\"}}PAPUA BARAT{{else if eq .state \"PAPUA BARAT DAYA\" \"SOUTHWEST PAPUA\"}}PAPUA BARAT DAYA{{else if eq .state \"PAPUA PEGUNUNGAN\" \"HIGHLAND PAPUA\"}}PAPUA PEGUNUNGAN{{else if eq .state \"PAPUA SELATAN\" \"SOUTH PAPUA\"}}PAPUA SELATAN{{else if eq .state \"PAPUA TENGAH\" \"CENTRAL PAPUA\"}}PAPUA TENGAH{{else if eq .state \"RIAU\"}}RIAU{{else if eq .state \"SULAWESI BARAT\" \"WEST SULAWESI\"}}SULAWESI BARAT{{else if eq .state \"SULAWESI SELATAN\" \"SOUTH SULAWESI\"}}SULAWESI SELATAN{{else if eq .state \"SULAWESI TENGAH\" \"CENTRAL SULAWESI\"}}SULAWESI TENGAH{{else if eq .state \"SULAWESI TENGGARA\" \"SOUTHEAST SULAWESI\" \"SOUTH EAST SULAWESI\"}}SULAWESI TENGGARA{{else if eq .state \"SULAWESI UTARA\" \"NORTH SULAWESI\"}}SULAWESI UTARA{{else if eq .state \"SUMATERA BARAT\" \"SUMATRA BARAT\" \"WEST SUMATRA\" \"WEST SUMATERA\"}}SUMATERA BARAT{{else if eq .state \"SUMATERA SELATAN\" \"SUMATRA SELATAN\" \"SOUTH SUMATRA\" \"SOUTH SUMATERA\"}}SUMATERA SELATAN{{else if eq .state \"SUMATERA UTARA\" \"SUMATRA UTARA\" \"NORTH SUMATRA\" \"NORTH SUMATERA\"}}SUMATERA UTARA{{else}}{{if .state}}{{.state}}{{else}}Unknown province{{end}}{{end}}` | asn!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{asn}} · {{country}} · {{state}} · {{city}}",
+          "legendFormat": "",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -583,11 +614,39 @@
       },
       "transformations": [
         {
-          "id": "reduce",
+          "id": "labelsToFields",
           "options": {
-            "mode": "seriesToRows",
-            "reducers": [
-              "sum"
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "asn": 0,
+              "province": 1,
+              "city": 2,
+              "Value": 3
+            },
+            "renameByName": {
+              "asn": "ASN",
+              "province": "Province",
+              "city": "City",
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
             ]
           }
         }
@@ -610,7 +669,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json origin_route=\"origin_route\"  | __error__=\"\" [$__range]))",
+          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\"  | __error__=\"\" [$__range]))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -649,7 +708,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json status_class=\"status_class\" | __error__=\"\" [1m]))",
+          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | __error__=\"\" [1m]))",
           "queryType": "range",
           "legendFormat": "{{status_class}}",
           "datasource": {
@@ -685,7 +744,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [1m])) * 8",
+          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [1m])) * 8",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -721,7 +780,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json turnaround_ms=\"turnaround_ms\" | unwrap turnaround_ms | __error__=\"\" [5m]) by ()",
+          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json turnaround_ms=\"turnaround_ms\" | unwrap turnaround_ms | __error__=\"\" [5m]) by ()",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -757,7 +816,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json cache_status=\"cache_status\",cacheable=\"cacheable\" | cacheable=\"1\" | cache_status=\"1\" | __error__=\"\" [5m])) or vector(0)) / sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json cache_status=\"cache_status\",cacheable=\"cacheable\" | cacheable=\"1\" | cache_status=~\"0|1\" | __error__=\"\" [5m]))",
+          "expr": "100 * (sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json cache_status=\"cache_status\",cacheable=\"cacheable\" | cacheable=\"1\" | cache_status=\"1\" | __error__=\"\" [5m])) or vector(0)) / sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json cache_status=\"cache_status\",cacheable=\"cacheable\" | cacheable=\"1\" | cache_status=~\"0|1\" | __error__=\"\" [5m]))",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -793,7 +852,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(10,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{hostname}}",
           "datasource": {
@@ -841,7 +900,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (method) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json method=\"method\" | method!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(10,sum by (method) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json method=\"method\" | method!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{method}}",
           "datasource": {
@@ -889,7 +948,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json ingestion_lag_seconds=\"ingestion_lag_seconds\",event_time_valid=\"event_time_valid\" | event_time_valid=\"true\" | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
+          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json ingestion_lag_seconds=\"ingestion_lag_seconds\",event_time_valid=\"event_time_valid\" | event_time_valid=\"true\" | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -925,7 +984,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json status_class=\"status_class\" | status_class=~\"4xx|5xx\" | __error__=\"\" [1m]))",
+          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=~\"4xx|5xx\" | __error__=\"\" [1m]))",
           "queryType": "range",
           "legendFormat": "{{status_class}}",
           "datasource": {
@@ -945,7 +1004,7 @@
     },
     {
       "id": 19,
-      "title": "Top Akamai edge countries",
+      "title": "Akamai edge countries serving Indonesian clients",
       "type": "bargauge",
       "gridPos": {
         "x": 0,
@@ -960,7 +1019,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "topk(10,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -983,7 +1042,7 @@
     },
     {
       "id": 16,
-      "title": "Recent delivery records",
+      "title": "Recent Indonesian delivery records",
       "type": "logs",
       "description": "",
       "gridPos": {
@@ -999,7 +1058,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{source=\"akamai\",dataset=\"traffic\"}",
+          "expr": "{source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\"",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {

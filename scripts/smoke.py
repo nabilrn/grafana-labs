@@ -140,7 +140,26 @@ for i, p in enumerate(panels):
     for q in panels[i+1:]:
         b = q["gridPos"]
         assert a["x"]+a["w"] <= b["x"] or b["x"]+b["w"] <= a["x"] or a["y"]+a["h"] <= b["y"] or b["y"]+b["h"] <= a["y"], (p["title"], q["title"])
+assert all('src_country="ID"' in t["expr"] for p in panels for t in p["targets"])
 print("PASS: single dashboard layout, unique panels, map and Sankey dependency", flush=True)
+
+# Scope metric assertions to this synthetic run; the US fixture must not count.
+def test_panel_result(panel_id):
+    expr = next(p for p in panels if p["id"] == panel_id)["targets"][0]["expr"]
+    expr = expr.replace('$__range', '15m').replace('{source="akamai",dataset="traffic"}', '{source="akamai",dataset="traffic"} |= "' + run + '"')
+    params = urllib.parse.urlencode({"query": expr, "time": time.time_ns()})
+    with urllib.request.urlopen(loki + "/loki/api/v1/query?" + params, timeout=20) as r:
+        return json.load(r)["data"]["result"]
+assert sum(float(x["value"][1]) for x in test_panel_result(1)) == 1
+assert sum(float(x["value"][1]) for x in test_panel_result(4)) == 1000
+flow_rows = test_panel_result(21)
+assert len(flow_rows) == 1 and flow_rows[0]["metric"]["province"] == "JAWA BARAT" and flow_rows[0]["metric"]["network"] == "AS64500", flow_rows
+assert flow_rows[0]["metric"]["origin_route"] == "Edge cache present", flow_rows
+map_rows = test_panel_result(5)
+assert len(map_rows) == 1 and map_rows[0]["metric"]["province"] == "JAWA BARAT", map_rows
+assert abs(float(map_rows[0]["metric"]["latitude"]) + 6.889) < 0.001 and abs(float(map_rows[0]["metric"]["longitude"]) - 107.64) < 0.001, map_rows
+assert sum(float(x["value"][1]) for x in test_panel_result(20)) == 0
+print("PASS: Indonesia-only totals, province coordinates, ASN flow and origin exclusion", flush=True)
 
 # Execute every dashboard metric expression against Loki, not just JSON syntax.
 for dashboard_path in sorted((root / "grafana").glob("*.json")):
