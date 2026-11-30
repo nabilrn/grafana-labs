@@ -18,7 +18,7 @@ jobs:
           docker compose config --quiet
           bash -n scripts/init.sh scripts/deploy.sh scripts/check.sh
           python3 -m py_compile scripts/smoke.py
-          python3 -m json.tool grafana/akamai-waf.json >/dev/null
+          for file in grafana/*.json; do python3 -m json.tool "$file" >/dev/null; done
       - name: Pull pinned images
         run: docker compose pull
       - name: Validate Vector config

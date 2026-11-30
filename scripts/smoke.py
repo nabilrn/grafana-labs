@@ -98,15 +98,39 @@ assert all(r.get("dataset") == "waf" for r in records)
 print("PASS: control records are isolated from WAF statistics", flush=True)
 print("PASS: auth, exact path, validation, NDJSON, gzip, normalization, rule decoding, diagnostics and Loki query")
 
+# Delivery Products fixture uses official flat JSON field names.
+def delivery(suffix, country, status, size, cache):
+    return {"version": 4, "streamId": "12345", "cp": "123456", "reqId": run + suffix,
+            "reqTimeSec": str(time.time() - 30), "bytes": str(size), "cliIP": "192.0.2.10",
+            "statusCode": str(status), "proto": "HTTPS", "reqHost": "example.test",
+            "reqMethod": "GET", "country": country, "asn": "64500",
+            "cacheStatus": cache, "cacheable": "1", "turnAroundTimeMSec": "12",
+            "transferTimeMSec": "30", "reqPath": "never-store-raw", "cookie": "never-store-raw"}
+batch = [delivery("-cdn-id", "ID", 200, 1000, "1"), delivery("-cdn-us", "US", 503, 2000, "0")]
+expect("delivery gzip", post(ndjson(*batch), compressed=True), 200)
+for attempt in range(60):
+    traffic = query('{source="akamai",dataset="traffic"} |= "' + run + '"')
+    if len(traffic) >= 2: break
+    time.sleep(1)
+else:
+    raise RuntimeError("Delivery records not found")
+assert len(traffic) == 2, traffic
+assert {r["country"] for r in traffic} == {"ID", "US"}, traffic
+assert {r["status_class"] for r in traffic} == {"2xx", "5xx"}, traffic
+assert sum(r["response_bytes"] for r in traffic) == 3000, traffic
+assert all(r["event_time_valid"] and "never-store-raw" not in json.dumps(r) and "source_ip" not in r for r in traffic), traffic
+print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion", flush=True)
+
 # Execute every dashboard metric expression against Loki, not just JSON syntax.
-dashboard = json.loads((root / "grafana/akamai-waf.json").read_text())
-for panel in dashboard["panels"]:
-    for target in panel.get("targets", []):
-        if panel["type"] == "logs":
-            continue
-        expr = target["expr"].replace("$__range", "15m")
-        params = urllib.parse.urlencode({"query": expr, "time": time.time_ns()})
-        with urllib.request.urlopen(loki + "/loki/api/v1/query?" + params, timeout=20) as r:
-            assert json.load(r)["status"] == "success", panel["title"]
-        print("PASS: LogQL " + panel["title"], flush=True)
+for dashboard_path in sorted((root / "grafana").glob("*.json")):
+    dashboard = json.loads(dashboard_path.read_text())
+    for panel in dashboard["panels"]:
+        for target in panel.get("targets", []):
+            if panel["type"] == "logs":
+                continue
+            expr = target["expr"].replace("$__range", "15m")
+            params = urllib.parse.urlencode({"query": expr, "time": time.time_ns()})
+            with urllib.request.urlopen(loki + "/loki/api/v1/query?" + params, timeout=20) as r:
+                assert json.load(r)["status"] == "success", panel["title"]
+            print("PASS: LogQL " + panel["title"], flush=True)
 

@@ -40,7 +40,7 @@ The smoke test checks invalid auth, wrong path, validation requests, gzip/plain 
 - Vector disk buffer 512 MiB, one concurrent downstream request, max batch 256 KiB / 1 second. At-least-once intent, not exactly once. Acknowledgements can occur after durable buffer acceptance; crash before fsync, oversized/malformed data and upstream retry exhaustion can still lose records. Invalid schema yields a sanitized diagnostic; control frames are stored as minimal records in a separate control dataset and excluded from WAF queries. No raw quarantine on this personal lab.
 - RAM limits: Vector 256 MiB, Loki 1024 MiB; CPU limits 0.5 + 1.0 vCPU. Existing Grafana is separate. Limits are initial guesses, not benchmark results. Monitor OOM, disk, Vector errors and Loki query load. Never use global system prune.
 - Loki uses collector receipt time as the stream timestamp to tolerate late batches; original Akamai event time is preserved as event_timestamp and event_epoch. Dashboard rates/counts are by receipt time, not precise edge-event time. Invalid/missing timestamp is flagged. WAF action is derived from appliedAction, not status_code. Encoded rule IDs are URL-decoded then split and Base64-decoded; rule messages/actions are not yet decoded. No request headers, response headers, cookies, query strings, raw ruleData, or request path are retained. Source IP, hostname, ASN, request ID and policy ID remain sensitive; use synthetic data only until approved.
-- Labels are only source/dataset/action; IP, ASN and request ID remain in JSON to limit cardinality. No full CDN dataset parser yet. No deduplication; replay may inflate counts. No geo coordinates supplied by this schema; country ranking is included, not a fabricated point map.
+- Labels are only source/dataset/action; IP, ASN and request ID remain in JSON to limit cardinality. A separate CDN Delivery Products parser is available below. No deduplication; replay may inflate counts. No geo coordinates supplied by this schema; country ranking is included, not a fabricated point map.
 - No queue/S3 credentials or public ingestion route required for this phase.
 
 ## Optional HTTPS ingestion (approved environment only)
@@ -66,3 +66,13 @@ To update: git pull --ff-only, review changes, then bash scripts/check.sh --depl
 - https://vector.dev/docs/reference/configuration/sources/http_server/
 - https://vector.dev/docs/reference/configuration/sinks/loki/
 - https://grafana.com/docs/loki/latest/operations/storage/retention/
+
+## Delivery Products traffic dashboard
+
+Same authenticated /akamai/waf endpoint, now also accepts flat delivery JSON as dataset=traffic. Import grafana/akamai-traffic.json separately. Select Delivery Products, JSON, edge HTTP only (disable midgress and WebSocket logs). Select Request time, HTTP status codes, Request host (required), Request ID, CP code, Stream ID, Request method, Protocol type, Bytes, Country/region, Asnum, Cache status, Cacheable, Turnaround time, Transfer time. Client IP, paths, cookies and headers are not retained for traffic. Use only approved synthetic or non-sensitive traffic on a personal VPS.
+
+Geomap uses Countries gazetteer and instant country counts, reduced to rows. Locations approximate countries, not individual clients. CI tests Loki queries, not browser rendering. Counts/throughput refer to observed records by receipt time; sampling, retries and missing fields affect them. Cache presence is not necessarily cache served. Default refresh 15s.
+
+Upgrade with git pull --ff-only then bash scripts/check.sh --deploy. Vector restarts to load bind-mounted config; previously attached mypaas-routing is preserved. Existing Loki volume and Grafana stay intact. Recheck public endpoint auth before enabling DataStream. No Caddy or Cloudflare changes.
+
+References: https://techdocs.akamai.com/datastream2/docs/data-set-parameters ; https://techdocs.akamai.com/datastream2/v2/reference/log-format ; https://grafana.github.io/loki-workshop/lab2/create-dashboard/
