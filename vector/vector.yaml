@@ -40,8 +40,8 @@ transforms:
           . = {"timestamp": received, "dataset": "control", "reason": "non_edge_http", "action": "unknown"}
         } else {
           seconds = to_unix_timestamp(received)
-          epoch = to_int(to_float(payload.reqTimeSec) ?? 0.0) ?? 0
-          if epoch > 1000000000000 { epoch = to_int(epoch / 1000) ?? 0 }
+          epoch = to_int(to_float(payload.reqTimeSec) ?? 0.0)
+          if epoch > 1000000000000 { epoch = to_int(epoch / 1000) }
           valid_time = epoch > 0 && epoch <= seconds + 300
           status = to_int(payload.statusCode) ?? 0
           status_class = "unknown"
