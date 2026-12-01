@@ -32,7 +32,7 @@
     "traffic"
   ],
   "schemaVersion": 39,
-  "version": 8,
+  "version": 9,
   "timezone": "browser",
   "refresh": "30s",
   "time": {
@@ -58,7 +58,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\"[$__range])) or vector(0)",
+          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | keep src_country [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -106,7 +106,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\"[1m])) or vector(0)",
+          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | keep src_country [1m])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -153,7 +153,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\" | origin_route=\"Origin observed\" | __error__=\"\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\" | origin_route=\"Origin observed\" | __error__=\"\" | keep origin_route  [$__range])) or vector(0)",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -201,7 +201,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=\"5xx\" | __error__=\"\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=\"5xx\" | __error__=\"\" | keep status_class  [$__range])) or vector(0)",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -262,7 +262,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(sum_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [$__range]))",
+          "expr": "sum(sum_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | keep response_bytes | unwrap response_bytes | __error__=\"\" [$__range]))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -294,7 +294,7 @@
     },
     {
       "id": 21,
-      "title": "Top 3 client ASN → endpoint → delivery evidence",
+      "title": "Approx. top 3 client ASN → endpoint → delivery evidence",
       "type": "netsage-sankey-panel",
       "gridPos": {
         "x": 0,
@@ -309,7 +309,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (network,operation,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | json origin_route=\"origin_route\" | label_format operation=`{{.method}} {{.endpoint}}` | drop hostname,method,endpoint,asn,asn_display | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(approx_topk(3,sum by (network,operation,origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | endpoint!~\".*:(segment|tail).*\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | json origin_route=\"origin_route\" | label_format operation=`{{.method}} {{.endpoint}}` | drop hostname,method,endpoint,asn,asn_display | __error__=\"\" | keep network,operation,origin_route  [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -335,7 +335,7 @@
         "monochrome": false,
         "nodeColor": "semi-dark-blue"
       },
-      "description": "Top 3 ASN, method/path and delivery evidence combinations only; sampled requests, not total traffic. Route patterns may merge distinct endpoints.",
+      "description": "Top 3 ASN, method/path and delivery evidence combinations only; sampled requests, not total traffic. Route patterns may merge distinct endpoints.\nOnly recognized routes (approved inventory or fully recognized safe pattern). Ambiguous or missing paths are excluded; coverage counts them separately.\nApproximate top 3 by request count (Loki count-min sketch), to avoid high-cardinality exact rankings.",
       "transformations": [
         {
           "id": "labelsToFields",
@@ -353,13 +353,15 @@
               "network": 0,
               "operation": 1,
               "origin_route": 2,
-              "Value": 3
+              "Value": 3,
+              "Value #A": 3
             },
             "renameByName": {
               "network": "Client ASN",
               "operation": "Endpoint",
               "origin_route": "Delivery evidence",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         }
@@ -367,9 +369,9 @@
     },
     {
       "id": 23,
-      "title": "Top 3 client ASN & endpoint combinations",
+      "title": "Approx. top 3 client ASN & endpoint combinations",
       "type": "table",
-      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
+      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.\nOnly recognized routes (approved inventory or fully recognized safe pattern). Ambiguous or missing paths are excluded; coverage counts them separately.\nApproximate top 3 by request count (Loki count-min sketch), to avoid high-cardinality exact rankings.",
       "gridPos": {
         "x": 0,
         "y": 16,
@@ -383,7 +385,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (network,hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | drop asn,asn_display | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(approx_topk(3,sum by (network,hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | endpoint!~\".*:(segment|tail).*\" | json asn=\"asn\",asn_display=\"asn_display\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | drop asn,asn_display | __error__=\"\" | keep network,hostname,method,endpoint  [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -396,10 +398,71 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Method"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95 latency"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endpoint"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true,
@@ -429,14 +492,16 @@
               "hostname": 1,
               "method": 2,
               "endpoint": 3,
-              "Value": 4
+              "Value": 4,
+              "Value #A": 4
             },
             "renameByName": {
               "network": "Client ASN / organization",
               "hostname": "Host",
               "method": "Method",
-              "endpoint": "Endpoint pattern",
-              "Value": "Requests"
+              "endpoint": "Endpoint",
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -455,9 +520,9 @@
     },
     {
       "id": 7,
-      "title": "Top 3 client ASNs & organizations",
+      "title": "Approx. top 3 client ASNs & organizations",
       "type": "table",
-      "description": "ASN organization names: bgp.tools local CSV cache. Unknown organizations keep their ASN number.",
+      "description": "ASN organization names: bgp.tools local CSV cache. Unknown organizations keep their ASN number.\nApproximate top 3 by request count (Loki count-min sketch), to avoid high-cardinality exact rankings.",
       "gridPos": {
         "x": 0,
         "y": 27,
@@ -471,7 +536,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (network) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json asn=\"asn\",asn_display=\"asn_display\" | asn!=\"\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | drop asn,asn_display | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(approx_topk(3,sum by (network) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json asn=\"asn\",asn_display=\"asn_display\" | asn!=\"\" | label_format network=`{{if .asn_display}}{{.asn_display}}{{else if .asn}}AS{{.asn}}{{else}}Unknown ASN{{end}}` | drop asn,asn_display | __error__=\"\" | keep network  [$__range]))))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -484,7 +549,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0,
           "custom": {
             "align": "auto"
@@ -546,11 +611,13 @@
             },
             "indexByName": {
               "network": 0,
-              "Value": 1
+              "Value": 1,
+              "Value #A": 1
             },
             "renameByName": {
               "network": "ASN / organization",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -569,9 +636,9 @@
     },
     {
       "id": 22,
-      "title": "Top 3 most-hit endpoint patterns",
+      "title": "Approx. top 3 most-hit recognized endpoints",
       "type": "table",
-      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.",
+      "description": "Approved routes or automatic coarse patterns. Arbitrary path segments replaced with :segment and numeric/UUID segments with :id. Distinct routes may collapse.\nOnly recognized routes (approved inventory or fully recognized safe pattern). Ambiguous or missing paths are excluded; coverage counts them separately.\nApproximate top 3 by request count (Loki count-min sketch), to avoid high-cardinality exact rankings.",
       "gridPos": {
         "x": 10,
         "y": 27,
@@ -585,7 +652,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(approx_topk(3,sum by (hostname,method,endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | endpoint!~\".*:(segment|tail).*\" | __error__=\"\" | keep hostname,method,endpoint  [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -598,10 +665,71 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Method"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95 latency"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endpoint"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true,
@@ -630,13 +758,15 @@
               "hostname": 0,
               "method": 1,
               "endpoint": 2,
-              "Value": 3
+              "Value": 3,
+              "Value #A": 3
             },
             "renameByName": {
               "hostname": "Host",
               "method": "Method",
-              "endpoint": "Endpoint pattern",
-              "Value": "Requests"
+              "endpoint": "Endpoint",
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -657,7 +787,7 @@
       "id": 27,
       "title": "Top 3 P95 turnaround by endpoint",
       "type": "table",
-      "description": "Edge turnaround, not isolated backend execution time. Patterns can merge routes. Top 15 by P95.",
+      "description": "Edge turnaround, not isolated backend execution time. Patterns can merge routes. Top 15 by P95.\nOnly recognized routes (approved inventory or fully recognized safe pattern). Ambiguous or missing paths are excluded; coverage counts them separately.",
       "gridPos": {
         "x": 0,
         "y": 37,
@@ -671,7 +801,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | drop hostname | json turnaround_ms=\"turnaround_ms\" | unwrap turnaround_ms | __error__=\"\" [$__range]) by (method,endpoint))",
+          "expr": "sort_desc(topk(3,quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | endpoint!~\".*:(segment|tail).*\" | drop hostname | json turnaround_ms=\"turnaround_ms\" | keep method,endpoint,turnaround_ms | unwrap turnaround_ms | __error__=\"\" [$__range]) by (method,endpoint)))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -687,7 +817,68 @@
           "unit": "ms",
           "decimals": 1
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Method"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95 latency"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endpoint"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true,
@@ -715,12 +906,14 @@
             "indexByName": {
               "method": 0,
               "endpoint": 1,
-              "Value": 2
+              "Value": 2,
+              "Value #A": 2
             },
             "renameByName": {
               "method": "Method",
-              "endpoint": "Endpoint pattern",
-              "Value": "P95 latency"
+              "endpoint": "Endpoint",
+              "Value": "P95 latency",
+              "Value #A": "P95 latency"
             }
           }
         },
@@ -739,9 +932,9 @@
     },
     {
       "id": 28,
-      "title": "Top 3 HTTP errors by endpoint",
+      "title": "Approx. top 3 HTTP errors by endpoint",
       "type": "table",
-      "description": "Received 4xx/5xx requests by endpoint and status code.",
+      "description": "Received 4xx/5xx requests by endpoint and status code.\nOnly recognized routes (approved inventory or fully recognized safe pattern). Ambiguous or missing paths are excluded; coverage counts them separately.\nApproximate top 3 by request count (Loki count-min sketch), to avoid high-cardinality exact rankings.",
       "gridPos": {
         "x": 12,
         "y": 37,
@@ -755,7 +948,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (method,endpoint,status_code) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | json status_class=\"status_class\",status_code=\"status_code\" | status_class=~\"4xx|5xx\" | drop hostname,status_class | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(approx_topk(3,sum by (method,endpoint,status_code) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\",method=\"method\",endpoint=\"endpoint\" | endpoint!=\"\" | endpoint!=\"Missing path\" | endpoint!=\"Other / unclassified\" | endpoint!~\".*:(segment|tail).*\" | json status_class=\"status_class\",status_code=\"status_code\" | status_class=~\"4xx|5xx\" | drop hostname,status_class | __error__=\"\" | keep method,endpoint,status_code  [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -768,10 +961,71 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Method"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95 latency"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endpoint"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true,
@@ -800,13 +1054,15 @@
               "method": 0,
               "endpoint": 1,
               "status_code": 2,
-              "Value": 3
+              "Value": 3,
+              "Value #A": 3
             },
             "renameByName": {
               "method": "Method",
-              "endpoint": "Endpoint pattern",
+              "endpoint": "Endpoint",
               "status_code": "HTTP status",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -841,7 +1097,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | __error__=\"\" [1m]))",
+          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | __error__=\"\" | keep status_class  [1m]))",
           "queryType": "range",
           "legendFormat": "{{status_class}}",
           "datasource": {
@@ -877,7 +1133,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=~\"4xx|5xx\" | __error__=\"\" [1m]))",
+          "expr": "sum by (status_class) (rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json status_class=\"status_class\" | status_class=~\"4xx|5xx\" | __error__=\"\" | keep status_class  [1m]))",
           "queryType": "range",
           "legendFormat": "{{status_class}}",
           "datasource": {
@@ -913,7 +1169,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json turnaround_ms=\"turnaround_ms\" | unwrap turnaround_ms | __error__=\"\" [5m]) by ()",
+          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json turnaround_ms=\"turnaround_ms\" | keep turnaround_ms | unwrap turnaround_ms | __error__=\"\" [5m]) by ()",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -949,7 +1205,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json ingestion_lag_seconds=\"ingestion_lag_seconds\",event_time_valid=\"event_time_valid\" | event_time_valid=\"true\" | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
+          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json ingestion_lag_seconds=\"ingestion_lag_seconds\",event_time_valid=\"event_time_valid\" | event_time_valid=\"true\" | keep ingestion_lag_seconds | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -985,7 +1241,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (method) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json method=\"method\" | method!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(topk(3,sum by (method) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json method=\"method\" | method!=\"\" | __error__=\"\" | keep method  [$__range]))))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -998,7 +1254,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0,
           "custom": {
             "align": "auto"
@@ -1060,11 +1316,13 @@
             },
             "indexByName": {
               "method": 0,
-              "Value": 1
+              "Value": 1,
+              "Value #A": 1
             },
             "renameByName": {
               "method": "HTTP method",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -1099,7 +1357,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (protocol) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json protocol=\"protocol\" | protocol!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(topk(3,sum by (protocol) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json protocol=\"protocol\" | protocol!=\"\" | __error__=\"\" | keep protocol  [$__range]))))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -1112,7 +1370,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0,
           "custom": {
             "align": "auto"
@@ -1174,11 +1432,13 @@
             },
             "indexByName": {
               "protocol": 0,
-              "Value": 1
+              "Value": 1,
+              "Value #A": 1
             },
             "renameByName": {
               "protocol": "Protocol",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -1213,7 +1473,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(topk(3,sum by (hostname) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json hostname=\"hostname\" | hostname!=\"\" | __error__=\"\" | keep hostname  [$__range]))))",
           "queryType": "instant",
           "legendFormat": "",
           "datasource": {
@@ -1226,7 +1486,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0,
           "custom": {
             "align": "auto"
@@ -1288,11 +1548,13 @@
             },
             "indexByName": {
               "hostname": 0,
-              "Value": 1
+              "Value": 1,
+              "Value #A": 1
             },
             "renameByName": {
               "hostname": "Hostname",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -1326,7 +1588,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\"  | __error__=\"\" [$__range]))",
+          "expr": "sum by (origin_route) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json origin_route=\"origin_route\"  | __error__=\"\" | keep origin_route  [$__range]))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -1339,7 +1601,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0,
           "custom": {
             "align": "auto"
@@ -1401,11 +1663,13 @@
             },
             "indexByName": {
               "origin_route": 0,
-              "Value": 1
+              "Value": 1,
+              "Value #A": 1
             },
             "renameByName": {
               "origin_route": "Upstream evidence",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -1439,7 +1703,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(3,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "sort_desc(topk(3,sum by (edge_country) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json edge_country=\"edge_country\" | edge_country!=\"\" | __error__=\"\" | keep edge_country  [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -1452,7 +1716,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "locale",
           "decimals": 0,
           "custom": {
             "align": "auto"
@@ -1514,11 +1778,13 @@
             },
             "indexByName": {
               "edge_country": 0,
-              "Value": 1
+              "Value": 1,
+              "Value #A": 1
             },
             "renameByName": {
               "edge_country": "Edge country",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -1553,7 +1819,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | label_format endpoint=`{{if .endpoint_kind}}{{.endpoint_kind}}{{else if eq .endpoint \"Missing path\"}}Missing path{{else if eq .endpoint \"Other / unclassified\"}}Unclassified (legacy){{else if .endpoint}}Approved route (legacy){{else}}Legacy / no endpoint{{end}}` | drop endpoint_kind | __error__=\"\" [$__range]))",
+          "expr": "sum by (endpoint) (count_over_time({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | label_format endpoint=`{{if .endpoint_kind}}{{.endpoint_kind}}{{else if eq .endpoint \"Missing path\"}}Missing path{{else if eq .endpoint \"Other / unclassified\"}}Unclassified (legacy){{else if .endpoint}}Approved route (legacy){{else}}Legacy / no endpoint{{end}}` | drop endpoint_kind | __error__=\"\" | keep endpoint  [$__range]))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -1566,7 +1832,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "locale"
         },
         "overrides": []
       },
@@ -1588,7 +1854,8 @@
             },
             "indexByName": {
               "endpoint": 0,
-              "Value": 1
+              "Value": 1,
+              "Value #A": 1
             },
             "renameByName": {
               "network": "ASN / organization",
@@ -1596,7 +1863,8 @@
               "hostname": "Host",
               "method": "Method",
               "city": "City",
-              "Value": "Requests"
+              "Value": "Requests",
+              "Value #A": "Requests"
             }
           }
         },
@@ -1631,7 +1899,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | unwrap response_bytes | __error__=\"\" [1m])) * 8",
+          "expr": "sum(rate({source=\"akamai\",dataset=\"traffic\"} | json src_country=\"country\" | src_country=\"ID\" | __error__=\"\" | json response_bytes=\"response_bytes\" | keep response_bytes | unwrap response_bytes | __error__=\"\" [1m])) * 8",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {

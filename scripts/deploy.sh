@@ -14,7 +14,7 @@ if "$engine" inspect dg-vector >/dev/null 2>&1; then
   fi
 fi
 "$engine" compose -f compose.yaml up -d
-"$engine" compose -f compose.yaml restart vector
+"$engine" compose -f compose.yaml restart loki vector
 if [[ "$proxy_attached" == true ]] || "$engine" network inspect mypaas-routing >/dev/null 2>&1; then
   if ! "$engine" inspect dg-vector --format '{{range $k, $v := .NetworkSettings.Networks}}{{println $k}}{{end}}' | grep -qx mypaas-routing; then
     "$engine" network connect mypaas-routing dg-vector

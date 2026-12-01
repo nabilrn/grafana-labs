@@ -146,6 +146,11 @@ transforms:
               endpoint = "/" + join(safe_parts, "/")
               if length(split(path, "/")) > 9 { endpoint = endpoint + "/:tail" }
               endpoint_kind = "Normalized pattern"
+              # Do not rank ambiguous shapes as if they were real routes.
+              if includes(safe_parts, ":segment") || length(split(path, "/")) > 9 {
+                endpoint = "Other / unclassified"
+                endpoint_kind = "Unclassified route"
+              }
             }
           }
           rid = to_string(payload.reqId) ?? ""
@@ -364,8 +369,8 @@ tests:
           - type: vrl
             source: |-
               assert_eq!(.dataset, "traffic")
-              assert_eq!(.endpoint, "/api/:segment/:id/:segment")
-              assert_eq!(.endpoint_kind, "Normalized pattern")
+              assert_eq!(.endpoint, "Other / unclassified")
+              assert_eq!(.endpoint_kind, "Unclassified route")
               assert!(!contains(encode_json(.), "never-store-raw"))
               assert!(!contains(encode_json(.), "928371"))
               assert!(!contains(encode_json(.), "123e4567"))
@@ -380,8 +385,24 @@ tests:
         conditions:
           - type: vrl
             source: |-
-              assert_eq!(.endpoint, "/api/v2/orders/:id/:segment")
-              assert_eq!(.endpoint_kind, "Normalized pattern")
+              assert_eq!(.endpoint, "Other / unclassified")
+              assert_eq!(.endpoint_kind, "Unclassified route")
               assert!(!contains(encode_json(.), "SECRETABC"))
+              assert!(!contains(encode_json(.), "123456"))
+              assert!(!contains(encode_json(.), "never-store-raw"))
+
+  - name: "fully recognized route without generic placeholders"
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"reqTimeSec":"1795753016.123","statusCode":"200","reqHost":"example.test","reqMethod":"GET","reqPath":"/api/v2/orders/123456?token=never-store-raw"}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "/api/v2/orders/:id")
+              assert_eq!(.endpoint_kind, "Normalized pattern")
               assert!(!contains(encode_json(.), "123456"))
               assert!(!contains(encode_json(.), "never-store-raw"))

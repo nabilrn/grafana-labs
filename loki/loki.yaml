@@ -38,6 +38,9 @@ compactor:
 limits_config:
   retention_period: 168h
   max_query_lookback: 168h
+  # Bounded headroom for exact latency queries; count rankings use sketches.
+  max_query_series: 1000
+  shard_aggregations: [approx_topk]
   max_query_parallelism: 2
   tsdb_max_query_parallelism: 2
   max_entries_limit_per_query: 2000

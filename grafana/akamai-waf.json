@@ -26,7 +26,7 @@
     "lab"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "timezone": "browser",
   "refresh": "10s",
   "time": {
@@ -269,7 +269,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"waf\"} | json | event_time_valid=\"true\" | unwrap ingestion_lag_seconds | __error__=\"\" [5m])",
+          "expr": "quantile_over_time(0.95, {source=\"akamai\",dataset=\"waf\"} | json event_time_valid=\"event_time_valid\",ingestion_lag_seconds=\"ingestion_lag_seconds\" | event_time_valid=\"true\" | keep ingestion_lag_seconds | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
           "queryType": "range",
           "legendFormat": "",
           "datasource": {
@@ -288,7 +288,7 @@
     },
     {
       "id": 7,
-      "title": "Top ASN · selected period",
+      "title": "Approx. top 3 ASN · selected period",
       "type": "bargauge",
       "gridPos": {
         "x": 0,
@@ -303,7 +303,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (asn) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json | asn!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "approx_topk(3,sum by (asn) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json asn=\"asn\" | asn!=\"\" | __error__=\"\" | keep asn [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{asn}}",
           "datasource": {
@@ -320,11 +320,12 @@
         },
         "overrides": []
       },
-      "options": {}
+      "options": {},
+      "description": "Approximate top 3 counts; only the required label is extracted."
     },
     {
       "id": 8,
-      "title": "Top source countries · selected period",
+      "title": "Approx. top 3 source countries · selected period",
       "type": "bargauge",
       "gridPos": {
         "x": 12,
@@ -339,7 +340,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "topk(10,sum by (country) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json | country!=\"\" | __error__=\"\" [$__range])))",
+          "expr": "approx_topk(3,sum by (country) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json country=\"country\" | country!=\"\" | __error__=\"\" | keep country [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{country}}",
           "datasource": {
@@ -356,7 +357,8 @@
         },
         "overrides": []
       },
-      "options": {}
+      "options": {},
+      "description": "Approximate top 3 counts; only the required label is extracted."
     },
     {
       "id": 9,

@@ -125,8 +125,8 @@ assert sum(r["response_bytes"] for r in traffic) == 3000, traffic
 assert {r["city"] for r in traffic} == {"BANDUNG", "HERNDON"}, traffic
 assert {r["origin_route"] for r in traffic} == {"Origin observed", "Edge cache present"}, traffic
 assert all(r["asn"] == "64500" and r["asn_name"] == "Documentation network (synthetic)" for r in traffic), traffic
-assert {r["endpoint"] for r in traffic} == {"/api/products", "/:segment"}, traffic
-assert {r["endpoint_kind"] for r in traffic} == {"Approved route", "Normalized pattern"}, traffic
+assert {r["endpoint"] for r in traffic} == {"/api/products", "Other / unclassified"}, traffic
+assert {r["endpoint_kind"] for r in traffic} == {"Approved route", "Unclassified route"}, traffic
 assert all(r["event_time_valid"] and "never-store-raw" not in json.dumps(r) and "source_ip" not in r for r in traffic), traffic
 print("PASS: delivery parsing, geo, status, bytes and sensitive field exclusion", flush=True)
 
