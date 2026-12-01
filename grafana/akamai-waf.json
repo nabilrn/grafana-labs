@@ -26,7 +26,7 @@
     "lab"
   ],
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "timezone": "browser",
   "refresh": "10s",
   "time": {
@@ -288,7 +288,7 @@
     },
     {
       "id": 7,
-      "title": "Approx. top 3 ASN · selected period",
+      "title": "Top 3 ASN · selected period",
       "type": "bargauge",
       "gridPos": {
         "x": 0,
@@ -303,7 +303,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "approx_topk(3,sum by (asn) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json asn=\"asn\" | asn!=\"\" | __error__=\"\" | keep asn [$__range])))",
+          "expr": "topk(3,sum by (asn) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json asn=\"asn\" | asn!=\"\" | __error__=\"\" | keep asn [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{asn}}",
           "datasource": {
@@ -321,11 +321,11 @@
         "overrides": []
       },
       "options": {},
-      "description": "Approximate top 3 counts; only the required label is extracted."
+      "description": "Exact top 3 counts; only the required label is extracted."
     },
     {
       "id": 8,
-      "title": "Approx. top 3 source countries · selected period",
+      "title": "Top 3 source countries · selected period",
       "type": "bargauge",
       "gridPos": {
         "x": 12,
@@ -340,7 +340,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "approx_topk(3,sum by (country) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json country=\"country\" | country!=\"\" | __error__=\"\" | keep country [$__range])))",
+          "expr": "topk(3,sum by (country) (count_over_time({source=\"akamai\",dataset=\"waf\"} | json country=\"country\" | country!=\"\" | __error__=\"\" | keep country [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{country}}",
           "datasource": {
@@ -358,7 +358,7 @@
         "overrides": []
       },
       "options": {},
-      "description": "Approximate top 3 counts; only the required label is extracted."
+      "description": "Exact top 3 counts; only the required label is extracted."
     },
     {
       "id": 9,

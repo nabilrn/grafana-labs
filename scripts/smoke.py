@@ -146,13 +146,24 @@ for i, p in enumerate(panels):
 assert all('src_country="ID"' in t["expr"] for p in panels for t in p["targets"])
 print("PASS: single dashboard layout, unique panels, map and Sankey dependency", flush=True)
 
+# Report the Loki response body and panel when a query fails, not just HTTP status.
+def metric_result(expr, panel_title):
+    params = urllib.parse.urlencode({"query": expr, "time": time.time_ns()})
+    try:
+        with urllib.request.urlopen(loki + "/loki/api/v1/query?" + params, timeout=20) as r:
+            data = json.load(r)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(4096).decode("utf-8", errors="replace")
+        raise RuntimeError(f"LogQL panel {panel_title}: HTTP {exc.code}: {detail}") from exc
+    if data.get("status") != "success":
+        raise RuntimeError(f"LogQL panel {panel_title}: {data.get('error', 'unknown error')}")
+    return data["data"]["result"]
+
 # Scope metric assertions to this synthetic run; the US fixture must not count.
 def test_panel_result(panel_id):
     expr = next(p for p in panels if p["id"] == panel_id)["targets"][0]["expr"]
     expr = expr.replace('$__range', '15m').replace('{source="akamai",dataset="traffic"}', '{source="akamai",dataset="traffic"} |= "' + run + '"')
-    params = urllib.parse.urlencode({"query": expr, "time": time.time_ns()})
-    with urllib.request.urlopen(loki + "/loki/api/v1/query?" + params, timeout=20) as r:
-        return json.load(r)["data"]["result"]
+    return metric_result(expr, f"synthetic panel {panel_id}")
 assert sum(float(x["value"][1]) for x in test_panel_result(1)) == 1
 assert sum(float(x["value"][1]) for x in test_panel_result(4)) == 1000
 flow_rows = test_panel_result(21)
@@ -174,8 +185,6 @@ for dashboard_path in sorted((root / "grafana").glob("*.json")):
             if panel["type"] == "logs":
                 continue
             expr = target["expr"].replace("$__range", "15m")
-            params = urllib.parse.urlencode({"query": expr, "time": time.time_ns()})
-            with urllib.request.urlopen(loki + "/loki/api/v1/query?" + params, timeout=20) as r:
-                assert json.load(r)["status"] == "success", panel["title"]
+            metric_result(expr, panel["title"])
             print("PASS: LogQL " + panel["title"], flush=True)
 
