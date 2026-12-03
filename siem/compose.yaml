@@ -17,12 +17,6 @@ services:
     mem_limit: 512m
     cpus: 1.0
     environment:
-      AWS_REGION: "${AWS_REGION:-ap-southeast-3}"
-      SIEM_SQS_QUEUE_URL: "${SIEM_SQS_QUEUE_URL:?Set a dedicated dashboard SQS queue URL}"
-      AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
-      AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
-      AWS_SESSION_TOKEN: "${AWS_SESSION_TOKEN:-}"
-      AWS_EC2_METADATA_DISABLED: "true"
       VECTOR_LOG: info
     volumes:
       - ./vector.yaml:/etc/vector/vector.yaml:ro
@@ -30,6 +24,33 @@ services:
       - vector-data:/var/lib/vector
     networks: [monitoring]
     depends_on: [loki]
+    stop_grace_period: 60s
+  s3-poller:
+    build:
+      context: ./poller
+    image: localhost/ict-siem-s3-poller:1
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    environment:
+      AWS_REGION: "${AWS_REGION:-ap-southeast-3}"
+      AWS_DEFAULT_REGION: "${AWS_REGION:-ap-southeast-3}"
+      AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
+      AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
+      AWS_SESSION_TOKEN: "${AWS_SESSION_TOKEN:-}"
+      AWS_EC2_METADATA_DISABLED: "true"
+      S3_BUCKET: "${S3_BUCKET:-}"
+      S3_PREFIX: "${S3_PREFIX:-}"
+      S3_POLL_INTERVAL: "${S3_POLL_INTERVAL:-30}"
+      S3_INITIAL_LOOKBACK_SECONDS: "${S3_INITIAL_LOOKBACK_SECONDS:-900}"
+      S3_LIST_PAGE_DELAY: "${S3_LIST_PAGE_DELAY:-0.25}"
+      S3_DISCOVERY_OVERLAP_SECONDS: "${S3_DISCOVERY_OVERLAP_SECONDS:-300}"
+      VECTOR_URL: http://vector:8686/siem
+      CHECKPOINT_DB: /state/checkpoint.sqlite3
+    volumes:
+      - poller-state:/state
+    networks: [monitoring]
+    depends_on: [vector]
     stop_grace_period: 60s
   grafana:
     image: docker.io/grafana/grafana:13.3.2
@@ -59,3 +80,4 @@ volumes:
   loki-data:
   vector-data:
   grafana-data:
+  poller-state:

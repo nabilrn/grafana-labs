@@ -20,10 +20,13 @@ jobs:
         run: |
           cp enrichment/asn.example.csv enrichment/asn.csv
           cp .env.example .env
-          printf '\nSIEM_SQS_QUEUE_URL=https://sqs.ap-southeast-3.amazonaws.com/000000000000/dashboard-fixture\nGRAFANA_ADMIN_PASSWORD=ci-only-password\n' >> .env
-          python3 -m py_compile refresh-asn.py
+          printf '\nS3_BUCKET=fixture-bucket\nGRAFANA_ADMIN_PASSWORD=ci-only-password\n' >> .env
+          python3 -m py_compile refresh-asn.py poller/s3_poller.py
+          (cd poller && python3 -m unittest -v)
           python3 -m json.tool dashboards/security.json >/dev/null
           docker compose config --quiet
+      - name: Build collector image
+        run: docker compose build s3-poller
       - name: Validate and test Vector
         run: |
           docker compose run --rm --no-deps vector validate --no-environment /etc/vector/vector.yaml

@@ -14,16 +14,12 @@ enrichment_tables:
       network_role: string
 sources:
   siem_objects:
-    type: aws_s3
-    region: "${AWS_REGION:-ap-southeast-3}"
-    compression: auto
-    sqs:
-      queue_url: "${SIEM_SQS_QUEUE_URL}"
-      client_concurrency: 1
-      max_number_of_messages: 2
-      poll_secs: 20
-      visibility_timeout_secs: 600
-      delete_failed_message: false
+    type: http_server
+    address: 0.0.0.0:8686
+    path: /siem
+    strict_path: true
+    method: POST
+    response_code: 200
     framing:
       method: newline_delimited
       newline_delimited:
