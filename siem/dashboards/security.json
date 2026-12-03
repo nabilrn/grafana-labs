@@ -1,0 +1,548 @@
+{
+  "uid": "ict-siem-security",
+  "title": "ICT · Akamai SIEM Security Operations",
+  "tags": [
+    "akamai",
+    "waf",
+    "siem"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "Asia/Jakarta",
+  "refresh": "30s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Security event throughput · rolling 1m EPS",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sum by (action) (rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"}[1m]))",
+          "queryType": "range",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{action}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: eps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 18,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "description": "Rate over one minute, not instantaneous one-second peak. Legend summarizes displayed EPS samples."
+    },
+    {
+      "id": 2,
+      "title": "Source geography · country-level",
+      "type": "geomap",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sum by (country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "view": {
+          "id": "fit",
+          "lat": 0,
+          "lon": 0,
+          "zoom": 1
+        },
+        "basemap": {
+          "type": "default",
+          "name": "Basemap"
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Source countries",
+            "location": {
+              "mode": "lookup",
+              "lookup": "country",
+              "gazetteer": "public/gazetteer/countries.json"
+            },
+            "config": {
+              "showLegend": true,
+              "style": {
+                "size": {
+                  "field": "Value",
+                  "min": 5,
+                  "max": 30,
+                  "fixed": 8
+                },
+                "color": {
+                  "fixed": "red"
+                },
+                "opacity": 0.65
+              }
+            }
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        }
+      ],
+      "description": "Akamai IP-derived country. Country centroids, not exact client location. Basemap may need approved external tiles."
+    },
+    {
+      "id": 3,
+      "title": "Targeted applications · top 3",
+      "type": "bargauge",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "topk(3,sum by (host) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Network origin intelligence · top 3 source IP groups",
+      "type": "table",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "topk(3,sum by (client_ip,asn,asn_name,asn_registration_country,asn_type,country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json client_ip=\"client_ip\",asn=\"asn\",asn_name=\"asn_name\",asn_registration_country=\"asn_registration_country\",asn_type=\"asn_type\" | __error__=\"\" | keep client_ip,asn,asn_name,asn_registration_country,asn_type,country [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Events",
+              "client_ip": "Source IP",
+              "asn": "ASN",
+              "asn_name": "Organization",
+              "asn_registration_country": "ASN country",
+              "country": "Source country",
+              "asn_type": "Network type"
+            }
+          }
+        }
+      ],
+      "description": "Top IP / ASN / country combinations. Registration country is not client geolocation; classification is approximate."
+    },
+    {
+      "id": 5,
+      "title": "Primary WAF rule · top 3",
+      "type": "bargauge",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "topk(3,sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{primary_rule}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      },
+      "description": "First decoded rule per event, not the total number of all triggered rules. All valid decoded IDs are retained in event details."
+    },
+    {
+      "id": 6,
+      "title": "Targeted route families · top 3",
+      "type": "bargauge",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "topk(3,sum by (path_group) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json path_group=\"path_group\" | __error__=\"\" | keep path_group [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{path_group}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "description": "Redacted route groups; arbitrary raw paths and query strings are not stored."
+    },
+    {
+      "id": 7,
+      "title": "Security event explorer",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"}",
+          "queryType": "range",
+          "instant": false,
+          "range": true,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Normalized records; expand for ASN registration, rule IDs, source IP and request ID. No raw headers or query strings."
+    },
+    {
+      "id": 8,
+      "title": "Delivery lag · p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "quantile_over_time(0.95, {source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json event_time_valid=\"event_time_valid\",ingestion_lag_seconds=\"ingestion_lag_seconds\" | event_time_valid=\"true\" | keep ingestion_lag_seconds | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
+          "queryType": "range",
+          "instant": false,
+          "range": true,
+          "legendFormat": "p95 delivery lag"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "description": "Event timestamp to Vector receipt; no data during idle periods is not proof of collector failure. Check SQS backlog and Vector logs separately."
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "siem-loki"
+        },
+        "query": "label_values({source=\"akamai_siem\",dataset=\"waf\"},host)",
+        "definition": "label_values({source=\"akamai_siem\",dataset=\"waf\"},host)",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
+      },
+      {
+        "name": "action",
+        "label": "Action",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "siem-loki"
+        },
+        "query": "label_values({source=\"akamai_siem\",dataset=\"waf\"},action)",
+        "definition": "label_values({source=\"akamai_siem\",dataset=\"waf\"},action)",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
+      },
+      {
+        "name": "country",
+        "label": "Country",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "siem-loki"
+        },
+        "query": "label_values({source=\"akamai_siem\",dataset=\"waf\"},country)",
+        "definition": "label_values({source=\"akamai_siem\",dataset=\"waf\"},country)",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": []
+      }
+    ]
+  }
+}

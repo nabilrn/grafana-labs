@@ -1,0 +1,30 @@
+name: SIEM profile validation
+on:
+  push:
+    paths: ["siem/**", "loki/loki.yaml", ".github/workflows/siem.yml"]
+  pull_request:
+    paths: ["siem/**", "loki/loki.yaml", ".github/workflows/siem.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: siem
+    steps:
+      - uses: actions/checkout@v5
+      - name: Synthetic local configuration
+        run: |
+          cp enrichment/asn.example.csv enrichment/asn.csv
+          cp .env.example .env
+          printf '\nSIEM_SQS_QUEUE_URL=https://sqs.ap-southeast-3.amazonaws.com/000000000000/dashboard-fixture\nGRAFANA_ADMIN_PASSWORD=ci-only-password\n' >> .env
+          python3 -m py_compile refresh-asn.py
+          python3 -m json.tool dashboards/security.json >/dev/null
+          docker compose config --quiet
+      - name: Validate and test Vector
+        run: |
+          docker compose run --rm --no-deps vector validate --no-environment /etc/vector/vector.yaml
+          docker compose run --rm --no-deps vector test /etc/vector/vector.yaml

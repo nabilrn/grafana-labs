@@ -1,0 +1,61 @@
+name: ict-siem
+services:
+  loki:
+    image: docker.io/grafana/loki:3.7.10
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    restart: unless-stopped
+    mem_limit: 1536m
+    cpus: 1.0
+    volumes:
+      - ../loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    networks: [monitoring]
+  vector:
+    image: docker.io/timberio/vector:0.62.0-debian
+    command: ["--config", "/etc/vector/vector.yaml"]
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    environment:
+      AWS_REGION: "${AWS_REGION:-ap-southeast-3}"
+      SIEM_SQS_QUEUE_URL: "${SIEM_SQS_QUEUE_URL:?Set a dedicated dashboard SQS queue URL}"
+      AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
+      AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
+      AWS_SESSION_TOKEN: "${AWS_SESSION_TOKEN:-}"
+      AWS_EC2_METADATA_DISABLED: "true"
+      VECTOR_LOG: info
+    volumes:
+      - ./vector.yaml:/etc/vector/vector.yaml:ro
+      - ./enrichment:/etc/vector/enrichment:ro
+      - vector-data:/var/lib/vector
+    networks: [monitoring]
+    depends_on: [loki]
+    stop_grace_period: 60s
+  grafana:
+    image: docker.io/grafana/grafana:13.3.2
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Set a strong Grafana password}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/security.json
+    ports:
+      - "${GRAFANA_BIND_IP:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
+    networks: [monitoring]
+    depends_on: [loki]
+networks:
+  monitoring:
+    driver: bridge
+volumes:
+  loki-data:
+  vector-data:
+  grafana-data:
