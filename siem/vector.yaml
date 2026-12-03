@@ -86,7 +86,8 @@ transforms:
             rule_tags = push(rule_tags, decoded)
           }
         }
-        primary_rule = to_string(rule_ids[0]) ?? "unknown"
+        primary_rule = "unknown"
+        if length(rule_ids) > 0 { primary_rule = to_string(rule_ids[0]) }
         path = replace(to_string(payload.httpMessage.path) ?? "", r'[?#].*$', "")
         path_group = "Other / redacted"
         if path == "/" { path_group = "/" }
