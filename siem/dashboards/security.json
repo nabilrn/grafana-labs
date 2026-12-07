@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 9,
+  "version": 10,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -128,11 +128,66 @@
       ]
     },
     {
+      "id": 44,
+      "title": "Other WAF Events",
+      "type": "stat",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "description": "Total WAF events minus deny/block. Includes alert, monitor, allow, none, challenge or unknown; does not prove successful origin access.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0)) - (sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
       "id": 35,
       "title": "WAF Block Rate",
       "type": "stat",
       "gridPos": {
-        "x": 8,
+        "x": 12,
         "y": 0,
         "w": 4,
         "h": 3
@@ -187,12 +242,12 @@
       "title": "Unique Source IPs",
       "type": "stat",
       "gridPos": {
-        "x": 12,
+        "x": 16,
         "y": 0,
         "w": 4,
         "h": 3
       },
-      "description": "Distinct known IPs in blocked events; shorter ranges reduce series limits.",
+      "description": "Distinct known source IPs across all matching WAF events; shorten range if series limits occur.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -229,7 +284,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "(count(sum by (f_ip) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | f_ip!=\"\" | f_ip!=\"unknown\" | keep f_ip [$__range]))) or vector(0))",
+          "expr": "(count(sum by (f_ip) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | f_ip!=\"\" | f_ip!=\"unknown\" | keep f_ip [$__range]))) or vector(0))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -242,12 +297,12 @@
       "title": "Unique ASNs",
       "type": "stat",
       "gridPos": {
-        "x": 16,
+        "x": 20,
         "y": 0,
         "w": 4,
         "h": 3
       },
-      "description": "Distinct known ASNs in blocked events.",
+      "description": "Distinct known ASNs across all matching WAF events.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -284,62 +339,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "(count(sum by (f_asn) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | f_asn!=\"\" | f_asn!=\"unknown\" | keep f_asn [$__range]))) or vector(0))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ]
-    },
-    {
-      "id": 44,
-      "title": "Unique Endpoints",
-      "type": "stat",
-      "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 3
-      },
-      "description": "Distinct normalized blocked paths; legacy ambiguous paths excluded.",
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "orange"
-          }
-        },
-        "overrides": []
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "(count(sum by (f_endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | f_endpoint!=\"\" | keep f_endpoint [$__range]))) or vector(0))",
+          "expr": "(count(sum by (f_asn) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | f_asn!=\"\" | f_asn!=\"unknown\" | keep f_asn [$__range]))) or vector(0))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -349,7 +349,7 @@
     },
     {
       "id": 1,
-      "title": "Blocked Requests Over Time",
+      "title": "WAF Events Over Time",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -357,7 +357,7 @@
         "w": 9,
         "h": 7
       },
-      "description": "Blocked events per minute (rolling 60-second count).",
+      "description": "All observed WAF events compared with deny/block events (rolling 60-second counts).",
       "interval": "1m",
       "options": {
         "legend": {
@@ -366,7 +366,7 @@
           "calcs": []
         },
         "tooltip": {
-          "mode": "single",
+          "mode": "multi",
           "sort": "desc"
         }
       },
@@ -401,6 +401,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "All Events"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
           }
         ]
       },
@@ -411,6 +426,18 @@
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [1m]))",
+          "queryType": "range",
+          "instant": false,
+          "range": true,
+          "legendFormat": "All Events"
+        },
+        {
+          "refId": "B",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -427,7 +454,7 @@
     {
       "id": 45,
       "title": "Detection Categories",
-      "description": "Distribution of inferred WAF detection categories for blocked events; not a confirmed root cause.",
+      "description": "All matching WAF events. Unclassified means the current rule-tag/message parser did not identify a known category; it is not evidence of a harmless request.",
       "type": "piechart",
       "datasource": {
         "type": "loki",
@@ -440,7 +467,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sum by (rule_category) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json rule_category=\"rule_category\" | __error__=\"\" | rule_category!=\"\" | keep rule_category [$__range]))",
+          "expr": "sum by (rule_category) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json rule_category=\"rule_category\" | __error__=\"\" | rule_category!=\"\" | keep rule_category [$__range]))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -626,7 +653,7 @@
     },
     {
       "id": 37,
-      "title": "Blocked Request Logs · Detail",
+      "title": "WAF Request Logs",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -634,7 +661,7 @@
         "w": 24,
         "h": 13
       },
-      "description": "One row per blocked WAF event. IP, country, ASN, network provider, target, method, normalized endpoint, HTTP response, action, inferred category and first decoded rule ID. Up to 200 latest matching records; masked and missing paths remain visible.",
+      "description": "Latest 200 matching WAF events, including deny, block, alert, monitor, allow, challenge and unknown actions. Action is the WAF decision, not HTTP status. Detection category is inferred from rule metadata.",
       "options": {
         "showHeader": true,
         "cellHeight": "sm",
@@ -805,6 +832,36 @@
                         "text": "BLOCK",
                         "color": "red",
                         "index": 1
+                      },
+                      "alert": {
+                        "text": "ALERT",
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "monitor": {
+                        "text": "MONITOR",
+                        "color": "orange",
+                        "index": 3
+                      },
+                      "allow": {
+                        "text": "ALLOW",
+                        "color": "green",
+                        "index": 4
+                      },
+                      "none": {
+                        "text": "NONE",
+                        "color": "blue",
+                        "index": 5
+                      },
+                      "challenge": {
+                        "text": "CHALLENGE",
+                        "color": "yellow",
+                        "index": 6
+                      },
+                      "unknown": {
+                        "text": "UNKNOWN",
+                        "color": "gray",
+                        "index": 7
                       }
                     }
                   }
@@ -841,42 +898,6 @@
                 "value": 100
               }
             ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Policy ID"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Request ID"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 175
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Endpoint Parsing"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 145
-              }
-            ]
           }
         ]
       },
@@ -891,7 +912,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*`",
+          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"${event_action:regex}\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*`",
           "queryType": "range",
           "instant": false,
           "range": true,
@@ -914,7 +935,6 @@
             "include": {
               "names": [
                 "Time",
-                "time",
                 "client_ip",
                 "country",
                 "asn",
@@ -926,9 +946,7 @@
                 "action",
                 "rule_category",
                 "primary_rule",
-                "policy_id",
-                "request_id",
-                "endpoint_kind"
+                "time"
               ]
             }
           }
@@ -938,21 +956,18 @@
           "options": {
             "indexByName": {
               "Time": 0,
-              "time": 1,
-              "client_ip": 2,
-              "country": 3,
-              "asn": 4,
-              "asn_name": 5,
-              "host": 6,
-              "method": 7,
-              "endpoint": 8,
-              "status": 9,
-              "action": 10,
-              "rule_category": 11,
-              "primary_rule": 12,
-              "policy_id": 13,
-              "request_id": 14,
-              "endpoint_kind": 15
+              "client_ip": 1,
+              "country": 2,
+              "asn": 3,
+              "asn_name": 4,
+              "host": 5,
+              "method": 6,
+              "endpoint": 7,
+              "status": 8,
+              "action": 9,
+              "rule_category": 10,
+              "primary_rule": 11,
+              "time": 12
             },
             "renameByName": {
               "client_ip": "Source IP",
@@ -965,10 +980,7 @@
               "status": "HTTP Status",
               "action": "Action",
               "rule_category": "Detection Category",
-              "primary_rule": "Rule ID",
-              "policy_id": "Policy ID",
-              "request_id": "Request ID",
-              "endpoint_kind": "Endpoint Parsing"
+              "primary_rule": "Rule ID"
             }
           }
         },
@@ -2681,7 +2693,7 @@
         },
         {
           "id": 7,
-          "title": "Blocked Events · Log Details",
+          "title": "WAF Events · Log Details",
           "type": "logs",
           "gridPos": {
             "x": 0,
@@ -2689,7 +2701,7 @@
             "w": 24,
             "h": 8
           },
-          "description": "Fallback for the detailed table; full normalized event fields available in log details.",
+          "description": "All selected WAF actions; inspect the normalized JSON including rule IDs, tags, policy and request ID.",
           "options": {
             "showTime": true,
             "showLabels": false,
@@ -2713,11 +2725,12 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json | line_format \"{{.action}} | {{.client_ip}} | ASN={{.asn}} {{.asn_name}} | {{.host}} | {{.method}} {{.endpoint}} | HTTP {{.status}} | {{.rule_category}} | rule={{.primary_rule}}\"",
+              "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"${event_action:regex}\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*`",
               "queryType": "range",
               "instant": false,
               "range": true,
-              "legendFormat": ""
+              "legendFormat": "",
+              "maxLines": 200
             }
           ]
         },
@@ -2734,7 +2747,7 @@
           "description": "Data and parser limitations.",
           "options": {
             "mode": "markdown",
-            "content": "Overview and blocked detail honor host, country, method, source IP, ASN, provider and endpoint filters. Advanced historical metrics use host/country (except the blocked logs fallback). WAF events are not total HTTP traffic or unique incidents. Blocked = deny/block. Detection categories and first decoded rule IDs are not definitive block causes. ASN is a network operator, not an individual. Unique counts or rankings can hit Loki series limits; shorten the selected range. Endpoint normalization is prospective, and old masked paths cannot be recovered from Loki."
+            "content": "Main overview includes all WAF actions. Event Action (Logs) filters the main event table and fallback only; other main filters apply across the overview. Blocked = deny/block. Other WAF events include all remaining decisions; they do not prove successful origin access. WAF records are not total HTTP traffic. Detection categories are inferred from decoded rule tags/messages; Unclassified means the parser found no recognized category. Rule ID is the first decoded rule ID, not necessarily the decisive blocking rule. ASN identifies a network, not a person. Advanced historical metrics use host/country. Shorten the time range if distinct counts or rankings hit Loki limits. Endpoint normalization is prospective."
           }
         }
       ]
@@ -2798,6 +2811,27 @@
         "hide": 0
       },
       {
+        "name": "event_action",
+        "label": "Event Action (Logs)",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "siem-loki"
+        },
+        "query": "label_values({source=\"akamai_siem\",dataset=\"waf\"},action)",
+        "definition": "label_values({source=\"akamai_siem\",dataset=\"waf\"},action)",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "description": "Filter only the event detail and fallback logs; overview retains all actions."
+      },
+      {
         "name": "source_ip",
         "label": "Source IP",
         "type": "textbox",
@@ -2851,5 +2885,5 @@
       }
     ]
   },
-  "description": "Blocked request intelligence: source IP, network provider, target endpoint, method, action and detection context. Main filters apply to overview and investigation; advanced diagnostics use host/country."
+  "description": "All WAF events and blocked request intelligence. Investigate source IP, ASN, provider, host, method, endpoint, action and detection category. Event Action (Logs) filters only the event detail views."
 }
