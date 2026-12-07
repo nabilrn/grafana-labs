@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 13,
+  "version": 14,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -721,7 +721,7 @@
         "w": 24,
         "h": 13
       },
-      "description": "Latest 200 WAF events. Rule Tags are the decoded labels from Akamai; Rule IDs identify the triggered rules. Rule Actions and Applied Action are separate source fields. Older events may not have Rule Actions.",
+      "description": "Latest 200 WAF events. Action is Akamai's applied action. Rule shows decoded rule tags as plain text, falling back to rule IDs when tags are absent. Full source metadata remains in Loki.",
       "options": {
         "showHeader": true,
         "cellHeight": "sm",
@@ -840,12 +840,12 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "HTTP Status"
+              "options": "Status"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 104
+                "value": 80
               },
               {
                 "id": "unit",
@@ -860,48 +860,28 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Applied Action"
+              "options": "Action"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 135
+                "value": 105
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Rule IDs"
+              "options": "Rule"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 125
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Rule Tags"
-            },
-            "properties": [
+                "value": 260
+              },
               {
-                "id": "custom.width",
-                "value": 220
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Rule Actions"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 150
+                "id": "noValue",
+                "value": "—"
               }
             ]
           }
@@ -918,7 +898,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"${event_action:regex}\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*`",
+          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"${event_action:regex}\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | line_format `{{ $e := fromJson (__line__) }}{{ $rules := $e.rule_tags }}{{ if not $rules }}{{ $rules = $e.rule_ids }}{{ end }}{{ $text := \"\" }}{{ range $i, $r := $rules }}{{ if $i }}{{ $text = printf \"%s, %s\" $text $r }}{{ else }}{{ $text = printf \"%s\" $r }}{{ end }}{{ end }}{{ trimSuffix \"}\" (__line__) }}, \"rule_display\":{{ printf \"%q\" $text }}}`",
           "queryType": "range",
           "instant": false,
           "range": true,
@@ -950,31 +930,9 @@
                 "endpoint",
                 "status",
                 "action",
-                "rule_ids",
-                "rule_tags",
-                "rule_actions"
+                "rule_display"
               ]
             }
-          }
-        },
-        {
-          "id": "convertFieldType",
-          "options": {
-            "conversions": [
-              {
-                "targetField": "rule_ids",
-                "destinationType": "string"
-              },
-              {
-                "targetField": "rule_tags",
-                "destinationType": "string"
-              },
-              {
-                "targetField": "rule_actions",
-                "destinationType": "string"
-              }
-            ],
-            "fields": {}
           }
         },
         {
@@ -991,9 +949,7 @@
               "endpoint": 7,
               "status": 8,
               "action": 9,
-              "rule_tags": 10,
-              "rule_ids": 11,
-              "rule_actions": 12
+              "rule_display": 10
             },
             "renameByName": {
               "client_ip": "Source IP",
@@ -1003,11 +959,9 @@
               "host": "Host",
               "method": "Method",
               "endpoint": "Endpoint",
-              "status": "HTTP Status",
-              "action": "Applied Action",
-              "rule_ids": "Rule IDs",
-              "rule_tags": "Rule Tags",
-              "rule_actions": "Rule Actions"
+              "status": "Status",
+              "action": "Action",
+              "rule_display": "Rule"
             }
           }
         },
@@ -1331,7 +1285,7 @@
     },
     {
       "id": 45,
-      "title": "Top Rules",
+      "title": "Top Rule IDs",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -1339,7 +1293,7 @@
         "w": 24,
         "h": 5
       },
-      "description": "Top 3 first decoded rule IDs by event count. Full rule lists and tags are shown in WAF Request Logs.",
+      "description": "Top 3 first decoded rule IDs by event count.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -1585,5 +1539,5 @@
       }
     ]
   },
-  "description": "Akamai WAF events with original applied actions, decoded rule metadata, source networks and normalized request endpoints."
+  "description": "Akamai WAF events with original actions, concise rule labels, source networks and target endpoints."
 }
