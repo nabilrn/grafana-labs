@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 14,
+  "version": 15,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -19,12 +19,12 @@
   "panels": [
     {
       "id": 21,
-      "title": "Total WAF Events",
+      "title": "WAF Events",
       "type": "stat",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
+        "w": 5,
         "h": 3
       },
       "description": "Observed security events; not all application traffic.",
@@ -74,12 +74,12 @@
     },
     {
       "id": 22,
-      "title": "Blocked Requests",
+      "title": "Blocked",
       "type": "stat",
       "gridPos": {
-        "x": 4,
+        "x": 5,
         "y": 0,
-        "w": 4,
+        "w": 5,
         "h": 3
       },
       "description": "Deny, block or custom deny actions (case-insensitive). Other actions remain separately visible in WAF Actions.",
@@ -128,66 +128,11 @@
       ]
     },
     {
-      "id": 44,
-      "title": "Other WAF Events",
-      "type": "stat",
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 4,
-        "h": 3
-      },
-      "description": "All remaining applied actions; not proof that the origin was reached.",
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "wideLayout": true
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "orange"
-          }
-        },
-        "overrides": []
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0)) - (sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"(?i)(deny|block|deny_custom_[0-9]+)\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ]
-    },
-    {
       "id": 35,
-      "title": "WAF Block Rate",
+      "title": "Block Rate",
       "type": "stat",
       "gridPos": {
-        "x": 12,
+        "x": 10,
         "y": 0,
         "w": 4,
         "h": 3
@@ -239,12 +184,12 @@
     },
     {
       "id": 38,
-      "title": "Unique Source IPs",
+      "title": "Source IPs",
       "type": "stat",
       "gridPos": {
-        "x": 16,
+        "x": 14,
         "y": 0,
-        "w": 4,
+        "w": 5,
         "h": 3
       },
       "description": "Distinct known source IPs across all matching WAF events; shorten range if series limits occur.",
@@ -294,12 +239,12 @@
     },
     {
       "id": 43,
-      "title": "Unique ASNs",
+      "title": "ASNs",
       "type": "stat",
       "gridPos": {
-        "x": 20,
+        "x": 19,
         "y": 0,
-        "w": 4,
+        "w": 5,
         "h": 3
       },
       "description": "Distinct known ASNs across all matching WAF events.",
@@ -348,13 +293,130 @@
       ]
     },
     {
+      "id": 30,
+      "title": "Events by Action",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 4
+      },
+      "description": "One counter per applied action observed in the selected range and filters. New action values appear automatically. Actions with no matching events are absent.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep action [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{action}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "wideLayout": false,
+        "orientation": "horizontal"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "No events",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(deny|block|deny_custom_[0-9]+)$/i"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(alert|monitor)$/i"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(allow|none)$/i"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(abort|delay|tarpit|challenge)$/i"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 1,
       "title": "WAF Events Over Time",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 3,
-        "w": 9,
+        "y": 7,
+        "w": 15,
         "h": 7
       },
       "description": "All observed WAF events compared with deny, block and custom deny events (rolling 60-second counts).",
@@ -452,136 +514,13 @@
       "maxDataPoints": 720
     },
     {
-      "id": 30,
-      "title": "WAF Actions",
-      "type": "table",
-      "gridPos": {
-        "x": 9,
-        "y": 3,
-        "w": 7,
-        "h": 7
-      },
-      "description": "All observed appliedAction values from Akamai; no top-N limit or fixed action list. Counts respect the main investigation filters.",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "sort_desc(sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep action [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Events",
-            "desc": true
-          }
-        ],
-        "columnFilter": true
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "action": 0,
-              "Value": 1,
-              "Value #A": 1
-            },
-            "renameByName": {
-              "action": "Action",
-              "Value": "Events",
-              "Value #A": "Events"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Events",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "custom": {
-            "align": "auto",
-            "inspect": true,
-            "filterable": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Events"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 130
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
       "id": 28,
       "title": "Top Blocked ASN / Provider",
       "type": "table",
       "gridPos": {
-        "x": 16,
-        "y": 3,
-        "w": 8,
+        "x": 15,
+        "y": 7,
+        "w": 9,
         "h": 7
       },
       "description": "Top 3 network operators by blocked events.",
@@ -717,7 +656,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 14,
         "w": 24,
         "h": 13
       },
@@ -984,7 +923,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 27,
         "w": 14,
         "h": 6
       },
@@ -1135,7 +1074,7 @@
       "type": "table",
       "gridPos": {
         "x": 14,
-        "y": 23,
+        "y": 27,
         "w": 10,
         "h": 6
       },
@@ -1289,7 +1228,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 33,
         "w": 24,
         "h": 5
       },
@@ -1539,5 +1478,5 @@
       }
     ]
   },
-  "description": "Akamai WAF events with original actions, concise rule labels, source networks and target endpoints."
+  "description": "Akamai WAF events with dynamic counters for every observed applied action, source networks, rule labels and target endpoints."
 }
