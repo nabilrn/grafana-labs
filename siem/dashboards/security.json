@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -19,7 +19,7 @@
   "panels": [
     {
       "id": 21,
-      "title": "Total event WAF",
+      "title": "WAF Events",
       "type": "stat",
       "gridPos": {
         "x": 0,
@@ -27,7 +27,7 @@
         "w": 6,
         "h": 3
       },
-      "description": "Jumlah event WAF dalam rentang waktu terpilih, bukan seluruh request aplikasi.",
+      "description": "All WAF events in the selected time range, not total application traffic.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -74,7 +74,7 @@
     },
     {
       "id": 22,
-      "title": "Diblokir",
+      "title": "Blocked Requests",
       "type": "stat",
       "gridPos": {
         "x": 6,
@@ -82,7 +82,7 @@
         "w": 6,
         "h": 3
       },
-      "description": "Event dengan keputusan deny atau block.",
+      "description": "WAF events with a deny or block action.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -129,7 +129,7 @@
     },
     {
       "id": 35,
-      "title": "% diblokir",
+      "title": "Block Rate",
       "type": "stat",
       "gridPos": {
         "x": 12,
@@ -137,7 +137,7 @@
         "w": 6,
         "h": 3
       },
-      "description": "Diblokir dibagi total event WAF sesuai filter.",
+      "description": "Blocked events divided by all WAF events in the selected range and filters.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -184,7 +184,7 @@
     },
     {
       "id": 24,
-      "title": "Rata-rata EPS",
+      "title": "Average EPS",
       "type": "stat",
       "gridPos": {
         "x": 18,
@@ -192,7 +192,7 @@
         "w": 6,
         "h": 3
       },
-      "description": "Rata-rata event per detik selama rentang terpilih.",
+      "description": "Average events per second in the selected range.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -239,7 +239,7 @@
     },
     {
       "id": 1,
-      "title": "Tren aktivitas WAF (EPS)",
+      "title": "WAF Activity (EPS)",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -247,7 +247,7 @@
         "w": 16,
         "h": 6
       },
-      "description": "Bandingkan semua event dengan yang diblokir; rata-rata bergerak 60 detik.",
+      "description": "All events versus blocked events, using a rolling 60-second average.",
       "interval": "1m",
       "options": {
         "legend": {
@@ -280,7 +280,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Semua event"
+              "options": "All Events"
             },
             "properties": [
               {
@@ -295,7 +295,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Diblokir"
+              "options": "Blocked"
             },
             "properties": [
               {
@@ -324,7 +324,7 @@
           "queryType": "range",
           "instant": false,
           "range": true,
-          "legendFormat": "Semua event"
+          "legendFormat": "All Events"
         },
         {
           "refId": "B",
@@ -336,14 +336,14 @@
           "queryType": "range",
           "instant": false,
           "range": true,
-          "legendFormat": "Diblokir"
+          "legendFormat": "Blocked"
         }
       ],
       "maxDataPoints": 720
     },
     {
       "id": 30,
-      "title": "Keputusan WAF",
+      "title": "WAF Actions",
       "type": "table",
       "gridPos": {
         "x": 16,
@@ -351,7 +351,7 @@
         "w": 8,
         "h": 6
       },
-      "description": "Deny/block = diblokir; alert/monitor = terdeteksi tanpa pemblokiran.",
+      "description": "Deny/block means blocked; alert/monitor means detected without blocking.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -375,7 +375,7 @@
         "cellHeight": "sm",
         "sortBy": [
           {
-            "displayName": "Event",
+            "displayName": "Events",
             "desc": true
           }
         ]
@@ -400,8 +400,8 @@
             },
             "renameByName": {
               "action": "Action",
-              "Value": "Event",
-              "Value #A": "Event"
+              "Value": "Events",
+              "Value #A": "Events"
             }
           }
         },
@@ -410,7 +410,7 @@
           "options": {
             "sort": [
               {
-                "field": "Event",
+                "field": "Events",
                 "desc": true
               }
             ]
@@ -430,7 +430,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Event"
+              "options": "Events"
             },
             "properties": [
               {
@@ -464,7 +464,7 @@
     },
     {
       "id": 26,
-      "title": "01 · Apa yang paling sering diblokir?",
+      "title": "01 · What is being blocked?",
       "type": "row",
       "collapsed": false,
       "gridPos": {
@@ -477,7 +477,7 @@
     },
     {
       "id": 42,
-      "title": "Endpoint paling banyak diblokir",
+      "title": "Top Blocked Endpoints",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -485,7 +485,7 @@
         "w": 24,
         "h": 5
       },
-      "description": "Top 3 khusus deny/block. Bisa berbeda dari endpoint dengan event terbanyak. Filter Action tetap berlaku.",
+      "description": "Top 3 endpoint patterns for deny/block events. The action filter still applies.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -536,12 +536,12 @@
               "Value #A": 4
             },
             "renameByName": {
-              "host": "Aplikasi",
+              "host": "Application",
               "method": "HTTP",
-              "endpoint": "Endpoint / pola",
+              "endpoint": "Endpoint / Pattern",
               "Value": "Blocked",
               "Value #A": "Blocked",
-              "endpoint_kind": "Jenis"
+              "endpoint_kind": "Classification"
             }
           }
         },
@@ -614,7 +614,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Jenis"
+              "options": "Classification"
             },
             "properties": [
               {
@@ -626,7 +626,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Aplikasi"
+              "options": "Application"
             },
             "properties": [
               {
@@ -640,7 +640,7 @@
     },
     {
       "id": 32,
-      "title": "Endpoint paling banyak tercatat",
+      "title": "Top Observed Endpoints",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -648,7 +648,7 @@
         "w": 24,
         "h": 5
       },
-      "description": "Top 3 berdasarkan semua event WAF sesuai filter; bukan total HTTP traffic. :segment = bagian disamarkan; :id = ID. Nama internal yang belum terdaftar dapat tampil sebagai pola.",
+      "description": "Top 3 endpoint patterns across selected WAF events, not all HTTP requests. :segment masks an unknown path component; :id masks an identifier.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -672,7 +672,7 @@
         "cellHeight": "sm",
         "sortBy": [
           {
-            "displayName": "Event",
+            "displayName": "Events",
             "desc": true
           }
         ]
@@ -699,12 +699,12 @@
               "Value #A": 4
             },
             "renameByName": {
-              "host": "Aplikasi",
+              "host": "Application",
               "method": "HTTP",
-              "endpoint": "Endpoint / pola",
-              "Value": "Event",
-              "Value #A": "Event",
-              "endpoint_kind": "Jenis"
+              "endpoint": "Endpoint / Pattern",
+              "Value": "Events",
+              "Value #A": "Events",
+              "endpoint_kind": "Classification"
             }
           }
         },
@@ -713,7 +713,7 @@
           "options": {
             "sort": [
               {
-                "field": "Event",
+                "field": "Events",
                 "desc": true
               }
             ]
@@ -733,7 +733,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Event"
+              "options": "Events"
             },
             "properties": [
               {
@@ -777,7 +777,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Jenis"
+              "options": "Classification"
             },
             "properties": [
               {
@@ -789,7 +789,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Aplikasi"
+              "options": "Application"
             },
             "properties": [
               {
@@ -803,7 +803,7 @@
     },
     {
       "id": 27,
-      "title": "02 · Dari mana request yang diblokir berasal?",
+      "title": "02 · Where do blocked requests come from?",
       "type": "row",
       "collapsed": false,
       "gridPos": {
@@ -816,7 +816,7 @@
     },
     {
       "id": 28,
-      "title": "Top 3 jaringan sumber",
+      "title": "Top Blocked Networks",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -824,7 +824,7 @@
         "w": 12,
         "h": 5
       },
-      "description": "Ranking ASN/provider berdasarkan event deny/block. ASN bukan identitas pelaku.",
+      "description": "Top 3 ASNs/providers by deny/block events. ASN does not identify an individual attacker.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -951,7 +951,7 @@
     },
     {
       "id": 4,
-      "title": "Top 3 IP sumber",
+      "title": "Top Blocked Source IPs",
       "type": "table",
       "gridPos": {
         "x": 12,
@@ -959,7 +959,7 @@
         "w": 12,
         "h": 5
       },
-      "description": "Ranking kombinasi IP, ASN dan negara berdasarkan deny/block. Gunakan rentang pendek bila limit seri tercapai.",
+      "description": "Top 3 IP/ASN/country combinations by deny/block events. Shorten the time range if Loki reaches its series limit.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -1012,7 +1012,7 @@
             },
             "renameByName": {
               "client_ip": "Source IP",
-              "country": "Negara",
+              "country": "Country",
               "asn": "ASN",
               "asn_name": "Provider",
               "Value": "Blocked",
@@ -1089,7 +1089,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Negara"
+              "options": "Country"
             },
             "properties": [
               {
@@ -1103,7 +1103,7 @@
     },
     {
       "id": 29,
-      "title": "03 · Apa yang memicu WAF?",
+      "title": "03 · What triggered the WAF?",
       "type": "row",
       "collapsed": false,
       "gridPos": {
@@ -1116,7 +1116,7 @@
     },
     {
       "id": 33,
-      "title": "Kategori deteksi · top 3",
+      "title": "Top Detection Categories",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -1124,7 +1124,7 @@
         "w": 12,
         "h": 5
       },
-      "description": "Kategori heuristik dari tag/pesan rule, bukan konfirmasi insiden. Semua action sesuai filter.",
+      "description": "Heuristic categories derived from rule tags/messages, not confirmed incidents. Includes all selected actions.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -1148,7 +1148,7 @@
         "cellHeight": "sm",
         "sortBy": [
           {
-            "displayName": "Event",
+            "displayName": "Events",
             "desc": true
           }
         ]
@@ -1172,9 +1172,9 @@
               "Value #A": 1
             },
             "renameByName": {
-              "rule_category": "Kategori",
-              "Value": "Event",
-              "Value #A": "Event"
+              "rule_category": "Category",
+              "Value": "Events",
+              "Value #A": "Events"
             }
           }
         },
@@ -1183,7 +1183,7 @@
           "options": {
             "sort": [
               {
-                "field": "Event",
+                "field": "Events",
                 "desc": true
               }
             ]
@@ -1203,7 +1203,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Event"
+              "options": "Events"
             },
             "properties": [
               {
@@ -1237,7 +1237,7 @@
     },
     {
       "id": 5,
-      "title": "Rule ID · top 3",
+      "title": "Top Triggered Rules",
       "type": "table",
       "gridPos": {
         "x": 12,
@@ -1245,7 +1245,7 @@
         "w": 12,
         "h": 5
       },
-      "description": "Rule pertama yang berhasil didecode per event.",
+      "description": "First successfully decoded rule ID per event.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -1269,7 +1269,7 @@
         "cellHeight": "sm",
         "sortBy": [
           {
-            "displayName": "Event",
+            "displayName": "Events",
             "desc": true
           }
         ]
@@ -1294,8 +1294,8 @@
             },
             "renameByName": {
               "primary_rule": "Rule ID",
-              "Value": "Event",
-              "Value #A": "Event"
+              "Value": "Events",
+              "Value #A": "Events"
             }
           }
         },
@@ -1304,7 +1304,7 @@
           "options": {
             "sort": [
               {
-                "field": "Event",
+                "field": "Events",
                 "desc": true
               }
             ]
@@ -1324,7 +1324,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Event"
+              "options": "Events"
             },
             "properties": [
               {
@@ -1358,7 +1358,7 @@
     },
     {
       "id": 31,
-      "title": "04 · Periksa event terbaru",
+      "title": "04 · Investigate recent events",
       "type": "row",
       "collapsed": false,
       "gridPos": {
@@ -1371,7 +1371,7 @@
     },
     {
       "id": 37,
-      "title": "Detail event WAF",
+      "title": "Recent WAF Events",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -1379,7 +1379,7 @@
         "w": 24,
         "h": 10
       },
-      "description": "Waktu, IP, ASN, action, host, endpoint, status HTTP, kategori dan rule ID. Data baru saja memiliki field endpoint/kategori lengkap.",
+      "description": "Time, source IP, ASN, action, host, endpoint, HTTP status, category and rule ID. New parser fields are only available on newly ingested events.",
       "options": {
         "showHeader": true,
         "cellHeight": "sm",
@@ -1608,7 +1608,7 @@
     },
     {
       "id": 41,
-      "title": "Diagnostik & analisis lanjutan (buka jika diperlukan)",
+      "title": "Diagnostics & Advanced Analytics",
       "type": "row",
       "collapsed": true,
       "gridPos": {
@@ -1620,7 +1620,7 @@
       "panels": [
         {
           "id": 38,
-          "title": "IP unik",
+          "title": "Unique Source IPs",
           "type": "stat",
           "gridPos": {
             "x": 0,
@@ -1628,7 +1628,7 @@
             "w": 8,
             "h": 4
           },
-          "description": "Jumlah IP sumber unik; bisa mencapai limit seri Loki.",
+          "description": "Distinct source IPs; long ranges may exceed Loki's series limit.",
           "options": {
             "reduceOptions": {
               "calcs": [
@@ -1675,7 +1675,7 @@
         },
         {
           "id": 23,
-          "title": "Alert / monitor",
+          "title": "Alert / Monitor",
           "type": "stat",
           "gridPos": {
             "x": 8,
@@ -1683,7 +1683,7 @@
             "w": 8,
             "h": 4
           },
-          "description": "Event dengan action alert/monitor.",
+          "description": "Events with alert or monitor actions.",
           "options": {
             "reduceOptions": {
               "calcs": [
@@ -1730,7 +1730,7 @@
         },
         {
           "id": 8,
-          "title": "Delay ingest p95",
+          "title": "Ingestion Delay (p95)",
           "type": "timeseries",
           "gridPos": {
             "x": 16,
@@ -1738,7 +1738,7 @@
             "w": 8,
             "h": 4
           },
-          "description": "Keterlambatan event ke Vector, p95 5 menit.",
+          "description": "95th percentile event-to-Vector delay over five minutes.",
           "options": {
             "legend": {
               "displayMode": "list",
@@ -1781,7 +1781,7 @@
         },
         {
           "id": 39,
-          "title": "Live EPS · 1 detik",
+          "title": "Live EPS · 1s",
           "type": "timeseries",
           "gridPos": {
             "x": 0,
@@ -1789,7 +1789,7 @@
             "w": 24,
             "h": 7
           },
-          "description": "Jendela satu detik dengan delay satu menit untuk ingest.",
+          "description": "One-second event windows with a one-minute ingestion delay.",
           "interval": "1s",
           "options": {
             "legend": {
@@ -1887,7 +1887,7 @@
         },
         {
           "id": 36,
-          "title": "Rata-rata EPS historis",
+          "title": "Historical Average EPS",
           "type": "stat",
           "gridPos": {
             "x": 0,
@@ -1895,7 +1895,7 @@
             "w": 24,
             "h": 4
           },
-          "description": "1h, 12h, 24h, 7d. Tidak menjamin kelengkapan ingest.",
+          "description": "1h, 12h, 24h and 7d averages. Ingestion may be incomplete.",
           "options": {
             "reduceOptions": {
               "calcs": [
@@ -1979,7 +1979,7 @@
         },
         {
           "id": 3,
-          "title": "Aplikasi dengan event terbanyak",
+          "title": "Top Observed Applications",
           "type": "table",
           "gridPos": {
             "x": 0,
@@ -1987,7 +1987,7 @@
             "w": 12,
             "h": 5
           },
-          "description": "Hostname berdasarkan semua event.",
+          "description": "Hostnames ranked by all selected WAF events.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2100,7 +2100,7 @@
         },
         {
           "id": 2,
-          "title": "Negara sumber · semua action",
+          "title": "Source Countries · All Actions",
           "type": "table",
           "gridPos": {
             "x": 12,
@@ -2108,7 +2108,7 @@
             "w": 12,
             "h": 5
           },
-          "description": "Negara berdasarkan geolokasi IP.",
+          "description": "Countries based on source IP geolocation.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2221,7 +2221,7 @@
         },
         {
           "id": 40,
-          "title": "Jaringan sumber · semua action",
+          "title": "Source Networks · All Actions",
           "type": "table",
           "gridPos": {
             "x": 0,
@@ -2229,7 +2229,7 @@
             "w": 12,
             "h": 5
           },
-          "description": "ASN/provider seluruh event.",
+          "description": "ASNs/providers across all selected WAF events.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2356,7 +2356,7 @@
         },
         {
           "id": 6,
-          "title": "Kategori route",
+          "title": "Route Categories",
           "type": "table",
           "gridPos": {
             "x": 12,
@@ -2364,7 +2364,7 @@
             "w": 12,
             "h": 5
           },
-          "description": "Kategori route umum.",
+          "description": "Broad route families.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2477,7 +2477,7 @@
         },
         {
           "id": 34,
-          "title": "Cakupan parsing endpoint",
+          "title": "Endpoint Parsing Coverage",
           "type": "table",
           "gridPos": {
             "x": 0,
@@ -2485,7 +2485,7 @@
             "w": 24,
             "h": 5
           },
-          "description": "Approved/normalized/masked dan kategori lain yang tersedia.",
+          "description": "Approved, normalized, masked and other available classifications.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2598,7 +2598,7 @@
         },
         {
           "id": 7,
-          "title": "Log normalisasi · fallback",
+          "title": "Normalized Events · Fallback",
           "type": "logs",
           "gridPos": {
             "x": 0,
@@ -2606,7 +2606,7 @@
             "w": 24,
             "h": 8
           },
-          "description": "Gunakan bila tabel detail gagal menampilkan field.",
+          "description": "Use if the recent-events table does not expose the expected fields.",
           "options": {
             "showTime": true,
             "showLabels": false,
@@ -2640,7 +2640,7 @@
         },
         {
           "id": 20,
-          "title": "Batas interpretasi",
+          "title": "Interpretation Notes",
           "type": "text",
           "gridPos": {
             "x": 0,
@@ -2648,7 +2648,7 @@
             "w": 24,
             "h": 3
           },
-          "description": "Catatan data dan parser.",
+          "description": "Data and parser limitations.",
           "options": {
             "mode": "markdown",
             "content": "WAF records are not all HTTP traffic or unique incidents. Blocked = deny/block. Rule categories are heuristic. Recognized endpoints exclude arbitrary raw paths. New parser fields apply to newly ingested events only. Shorten the time range if IP rankings exceed Loki series limits."
@@ -2661,7 +2661,7 @@
     "list": [
       {
         "name": "host",
-        "label": "Aplikasi / Host",
+        "label": "Application / Host",
         "type": "query",
         "datasource": {
           "type": "loki",
@@ -2701,7 +2701,7 @@
       },
       {
         "name": "country",
-        "label": "Negara asal",
+        "label": "Source Country",
         "type": "query",
         "datasource": {
           "type": "loki",
@@ -2721,5 +2721,5 @@
       }
     ]
   },
-  "description": "Ringkasan WAF → endpoint diblokir → sumber → deteksi → detail. Filter rentang waktu/host/action/negara berlaku pada panel utama. Diagnostik tersedia dalam bagian lipat."
+  "description": "WAF overview → blocked endpoints → source networks → detections → recent events. Time, host, action and country filters apply to the main panels. Expand diagnostics when needed."
 }
