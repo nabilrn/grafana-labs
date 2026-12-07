@@ -12,6 +12,17 @@ enrichment_tables:
       registration_country: string
       category: string
       network_role: string
+  approved_endpoints:
+    type: file
+    file:
+      path: /etc/vector/enrichment/endpoints.csv
+      encoding:
+        type: csv
+    schema:
+      host: string
+      method: string
+      path: string
+      endpoint: string
 sources:
   siem_objects:
     type: http_server
@@ -69,19 +80,38 @@ transforms:
           asn_role = to_string(entry.network_role) ?? "unknown"
         }
         rule_ids = []
-        for_each(split(to_string(payload.attackData.rules) ?? "", ";")) -> |_i, encoded| {
-          decoded = decode_base64(decode_percent(encoded)) ?? ""
+        for_each(split(decode_percent(to_string(payload.attackData.rules) ?? ""), ";")) -> |_i, encoded| {
+          decoded = decode_base64(encoded) ?? ""
           if match(decoded, r'^[A-Za-z0-9_.:-]{1,100}$') && length(rule_ids) < 32 {
             rule_ids = push(rule_ids, decoded)
           }
         }
         rule_tags = []
-        for_each(split(to_string(payload.attackData.ruleTags) ?? "", ";")) -> |_i, encoded| {
-          decoded = decode_base64(decode_percent(encoded)) ?? ""
+        for_each(split(decode_percent(to_string(payload.attackData.ruleTags) ?? ""), ";")) -> |_i, encoded| {
+          decoded = decode_base64(encoded) ?? ""
           if match(decoded, r'^[A-Za-z0-9_./:-]{1,160}$') && length(rule_tags) < 32 {
             rule_tags = push(rule_tags, decoded)
           }
         }
+        # Rule messages are used only for classification, not stored.
+        messages = []
+        for_each(split(decode_percent(to_string(payload.attackData.ruleMessages) ?? ""), ";")) -> |i, encoded| {
+          if i < 32 {
+            decoded = decode_base64(encoded) ?? ""
+            messages = push(messages, decoded)
+          }
+        }
+        evidence = join(rule_tags, " ") + " " + join(messages, " ")
+        rule_category = "Unclassified"
+        if match(evidence, r'(?i)(SQL[_ -]?INJECTION|\bSQLI\b)') { rule_category = "SQL injection" }
+        else if match(evidence, r'(?i)(CROSS[_ -]SITE[_ -]SCRIPTING|\bXSS\b)') { rule_category = "Cross-site scripting" }
+        else if match(evidence, r'(?i)(CMD[_ -]INJECTION|COMMAND[_ -]INJECTION|SYSTEM[_ -]COMMAND)') { rule_category = "Command injection" }
+        else if match(evidence, r'(?i)(PATH[_ -]TRAVERSAL|DIRECTORY[_ -]TRAVERSAL|FILE[_ -](INJECTION|INCLUSION)|\bLFI\b|\bRFI\b)') { rule_category = "File / path attack" }
+        else if match(evidence, r'(?i)(REMOTE[_ -]CODE[_ -]EXECUTION|\bRCE\b)') { rule_category = "Remote code execution" }
+        else if match(evidence, r'(?i)(DENIAL[_ -]OF[_ -]SERVICE|\bDDOS\b|RATE[_ -](LIMIT|CONTROL))') { rule_category = "Rate / DoS protection" }
+        else if match(evidence, r'(?i)(REPUTATION|IP[_ -]BLOCK|IP[_ -]DENY)') { rule_category = "IP reputation / access" }
+        else if match(evidence, r'(?i)(\bBOT\b|AUTOMATED[_ -](PROGRAM|CLIENT)|SCRAPING)') { rule_category = "Bot / automation" }
+        else if match(evidence, r'(?i)(PROTOCOL[_ -](VIOLATION|ATTACK|ANOMALY)|HTTP[_ -]PROTOCOL)') { rule_category = "HTTP protocol anomaly" }
         primary_rule = "unknown"
         if length(rule_ids) > 0 { primary_rule = to_string(rule_ids[0]) }
         path = replace(to_string(payload.httpMessage.path) ?? "", r'[?#].*$', "")
@@ -91,6 +121,514 @@ transforms:
         if match(path, r'(?i)(^|/)(admin|wp-admin|administrator)(/|$)') { path_group = "Admin route" }
         if match(path, r'(?i)^/(api|rest)(/|$)') { path_group = "API route" }
         if match(path, r'(?i)(^|/)(login|auth|signin)(/|$)') { path_group = "Authentication route" }
+        method = upcase(to_string(payload.httpMessage.method) ?? "")
+        endpoint = "Missing path"
+        endpoint_kind = "Missing path"
+        raw_path = to_string(payload.httpMessage.path) ?? ""
+        if payload.httpMessage.path != null && raw_path != "-" && raw_path != "" {
+          endpoint = "Other / unclassified"
+          clean_path = replace(raw_path, r'[?#].* ?? "unknown"
+        if !match(client_ip, r'^[0-9a-fA-F:.]{3,45}$') { client_ip = "unknown" }
+        . = {
+          "timestamp": event_time,
+          "received_at": received,
+          "dataset": "waf",
+          "host": host,
+          "action": action,
+          "country": country,
+          "city": to_string(payload.geo.city) ?? "",
+          "client_ip": client_ip,
+          "asn": asn,
+          "asn_name": asn_name,
+          "asn_registration_country": asn_country,
+          "asn_type": asn_type,
+          "asn_network_role": asn_role,
+          "primary_rule": primary_rule,
+          "rule_ids": rule_ids,
+          "rule_tags": rule_tags,
+          "path_group": path_group,
+          "endpoint": endpoint,
+          "endpoint_kind": endpoint_kind,
+          "rule_category": rule_category,
+          "method": method,
+          "status": to_int(payload.httpMessage.status) ?? 0,
+          "request_id": to_string(payload.httpMessage.requestId) ?? "",
+          "policy_id": to_string(payload.attackData.policyId) ?? "",
+          "event_time_valid": valid_time,
+          "ingestion_lag_seconds": lag
+        }
+      }
+  sanitize_dropped:
+    type: remap
+    inputs: [normalize.dropped]
+    source: |-
+      . = {"timestamp": now(), "dataset": "diagnostic", "action": "unknown", "host": "unknown", "country": "XX", "reason": "normalization_error"}
+sinks:
+  loki:
+    type: loki
+    inputs: [normalize, sanitize_dropped]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      source: akamai_siem
+      dataset: "{{ dataset }}"
+      host: "{{ host }}"
+      action: "{{ action }}"
+      country: "{{ country }}"
+    acknowledgements:
+      enabled: true
+    batch:
+      max_bytes: 262144
+      timeout_secs: 2
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: block
+tests:
+  - name: synthetic security event and enrichment
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"type":"akamai_siem","format":"json","version":"1.0","attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"VEVTVC1SVUxF","ruleTags":"VEVTVA%3D%3D"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/order/123?token=never-store","requestHeaders":"never-store","method":"GET","status":"403"},"geo":{"country":"SG","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "waf")
+              assert_eq!(.asn_name, "Documentation network")
+              assert_eq!(.asn_registration_country, "XX")
+              assert_eq!(.country, "SG")
+              assert_eq!(.path_group, "API route")
+              assert_eq!(.action, "deny")
+              assert_eq!(.status, 403)
+              assert_eq!(.rule_tags, ["TEST"])
+              assert_eq!(.endpoint, "/api/order/:id")
+              assert_eq!(.rule_category, "Unclassified")
+              assert!(!contains(encode_json(.), "never-store"))
+  - name: reject invalid record without retaining payload
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: 'secret-invalid'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "diagnostic")
+              assert!(!contains(encode_json(.), "secret-invalid"))
+, "")
+          path = "/" + replace(clean_path, r'^/+', "")
+          route_row, route_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": path}, case_sensitive: true)
+          if route_err == null {
+            endpoint = to_string(route_row.endpoint) ?? "Other / unclassified"
+            endpoint_kind = "Approved route"
+          } else {
+            # Only match approved templates after normalizing complete ID segments.
+            # Never persist arbitrary request paths or segments.
+            parts = []
+            for_each(split(path, "/")) -> |_i, segment| {
+              if match(segment, r'^[0-9]+ ?? "unknown"
+        if !match(client_ip, r'^[0-9a-fA-F:.]{3,45}$') { client_ip = "unknown" }
+        . = {
+          "timestamp": event_time,
+          "received_at": received,
+          "dataset": "waf",
+          "host": host,
+          "action": action,
+          "country": country,
+          "city": to_string(payload.geo.city) ?? "",
+          "client_ip": client_ip,
+          "asn": asn,
+          "asn_name": asn_name,
+          "asn_registration_country": asn_country,
+          "asn_type": asn_type,
+          "asn_network_role": asn_role,
+          "primary_rule": primary_rule,
+          "rule_ids": rule_ids,
+          "rule_tags": rule_tags,
+          "path_group": path_group,
+          "method": to_string(payload.httpMessage.method) ?? "",
+          "status": to_int(payload.httpMessage.status) ?? 0,
+          "request_id": to_string(payload.httpMessage.requestId) ?? "",
+          "policy_id": to_string(payload.attackData.policyId) ?? "",
+          "event_time_valid": valid_time,
+          "ingestion_lag_seconds": lag
+        }
+      }
+  sanitize_dropped:
+    type: remap
+    inputs: [normalize.dropped]
+    source: |-
+      . = {"timestamp": now(), "dataset": "diagnostic", "action": "unknown", "host": "unknown", "country": "XX", "reason": "normalization_error"}
+sinks:
+  loki:
+    type: loki
+    inputs: [normalize, sanitize_dropped]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      source: akamai_siem
+      dataset: "{{ dataset }}"
+      host: "{{ host }}"
+      action: "{{ action }}"
+      country: "{{ country }}"
+    acknowledgements:
+      enabled: true
+    batch:
+      max_bytes: 262144
+      timeout_secs: 2
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: block
+tests:
+  - name: synthetic security event and enrichment
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"type":"akamai_siem","format":"json","version":"1.0","attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"VEVTVC1SVUxF","ruleTags":"VEVTVA%3D%3D"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/order/123?token=never-store","requestHeaders":"never-store","method":"GET","status":"403"},"geo":{"country":"SG","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "waf")
+              assert_eq!(.asn_name, "Documentation network")
+              assert_eq!(.asn_registration_country, "XX")
+              assert_eq!(.country, "SG")
+              assert_eq!(.path_group, "API route")
+              assert_eq!(.action, "deny")
+              assert_eq!(.status, 403)
+              assert_eq!(.rule_tags, ["TEST"])
+              assert!(!contains(encode_json(.), "never-store"))
+  - name: reject invalid record without retaining payload
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: 'secret-invalid'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "diagnostic")
+              assert!(!contains(encode_json(.), "secret-invalid"))
+) || match(segment, r'(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} ?? "unknown"
+        if !match(client_ip, r'^[0-9a-fA-F:.]{3,45}$') { client_ip = "unknown" }
+        . = {
+          "timestamp": event_time,
+          "received_at": received,
+          "dataset": "waf",
+          "host": host,
+          "action": action,
+          "country": country,
+          "city": to_string(payload.geo.city) ?? "",
+          "client_ip": client_ip,
+          "asn": asn,
+          "asn_name": asn_name,
+          "asn_registration_country": asn_country,
+          "asn_type": asn_type,
+          "asn_network_role": asn_role,
+          "primary_rule": primary_rule,
+          "rule_ids": rule_ids,
+          "rule_tags": rule_tags,
+          "path_group": path_group,
+          "method": to_string(payload.httpMessage.method) ?? "",
+          "status": to_int(payload.httpMessage.status) ?? 0,
+          "request_id": to_string(payload.httpMessage.requestId) ?? "",
+          "policy_id": to_string(payload.attackData.policyId) ?? "",
+          "event_time_valid": valid_time,
+          "ingestion_lag_seconds": lag
+        }
+      }
+  sanitize_dropped:
+    type: remap
+    inputs: [normalize.dropped]
+    source: |-
+      . = {"timestamp": now(), "dataset": "diagnostic", "action": "unknown", "host": "unknown", "country": "XX", "reason": "normalization_error"}
+sinks:
+  loki:
+    type: loki
+    inputs: [normalize, sanitize_dropped]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      source: akamai_siem
+      dataset: "{{ dataset }}"
+      host: "{{ host }}"
+      action: "{{ action }}"
+      country: "{{ country }}"
+    acknowledgements:
+      enabled: true
+    batch:
+      max_bytes: 262144
+      timeout_secs: 2
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: block
+tests:
+  - name: synthetic security event and enrichment
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"type":"akamai_siem","format":"json","version":"1.0","attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"VEVTVC1SVUxF","ruleTags":"VEVTVA%3D%3D"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/order/123?token=never-store","requestHeaders":"never-store","method":"GET","status":"403"},"geo":{"country":"SG","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "waf")
+              assert_eq!(.asn_name, "Documentation network")
+              assert_eq!(.asn_registration_country, "XX")
+              assert_eq!(.country, "SG")
+              assert_eq!(.path_group, "API route")
+              assert_eq!(.action, "deny")
+              assert_eq!(.status, 403)
+              assert_eq!(.rule_tags, ["TEST"])
+              assert!(!contains(encode_json(.), "never-store"))
+  - name: reject invalid record without retaining payload
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: 'secret-invalid'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "diagnostic")
+              assert!(!contains(encode_json(.), "secret-invalid"))
+) {
+                parts = push(parts, ":id")
+              } else {
+                parts = push(parts, segment)
+              }
+            }
+            template_path = join(parts, "/")
+            if template_path != path {
+              template_row, template_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": template_path}, case_sensitive: true)
+              if template_err == null {
+                endpoint = to_string(template_row.endpoint) ?? "Other / unclassified"
+                endpoint_kind = "Approved route"
+              }
+            }
+          }
+          # Only fixed generic vocabulary survives automatic grouping.
+          # Never persist arbitrary path segments, query values or identifiers.
+          if endpoint_kind != "Approved route" {
+            safe_words = ["api", "rest", "v1", "v2", "v3", "v4", "v5", "auth", "login", "logout", "refresh", "token", "register", "registration", "verify", "verification", "otp", "health", "healthcheck", "status", "user", "users", "profile", "product", "products", "price", "prices", "gold", "order", "orders", "transaction", "transactions", "payment", "payments", "balance", "balances", "account", "accounts", "checkout", "history", "detail", "list", "search", "create", "update", "delete", "confirm", "cancel", "callback", "webhook", "public", "service", "services", "company", "companies", "companyservice", "customer", "customers", "cart", "inventory", "stock", "catalog", "notification", "notifications", "session", "sessions", "config", "settings", "version", "info", "summary"]
+            safe_parts = []
+            for_each(split(path, "/")) -> |_i, segment| {
+              if segment != "" && length(safe_parts) < 8 {
+                if match(segment, r'^[0-9]+ ?? "unknown"
+        if !match(client_ip, r'^[0-9a-fA-F:.]{3,45}$') { client_ip = "unknown" }
+        . = {
+          "timestamp": event_time,
+          "received_at": received,
+          "dataset": "waf",
+          "host": host,
+          "action": action,
+          "country": country,
+          "city": to_string(payload.geo.city) ?? "",
+          "client_ip": client_ip,
+          "asn": asn,
+          "asn_name": asn_name,
+          "asn_registration_country": asn_country,
+          "asn_type": asn_type,
+          "asn_network_role": asn_role,
+          "primary_rule": primary_rule,
+          "rule_ids": rule_ids,
+          "rule_tags": rule_tags,
+          "path_group": path_group,
+          "method": to_string(payload.httpMessage.method) ?? "",
+          "status": to_int(payload.httpMessage.status) ?? 0,
+          "request_id": to_string(payload.httpMessage.requestId) ?? "",
+          "policy_id": to_string(payload.attackData.policyId) ?? "",
+          "event_time_valid": valid_time,
+          "ingestion_lag_seconds": lag
+        }
+      }
+  sanitize_dropped:
+    type: remap
+    inputs: [normalize.dropped]
+    source: |-
+      . = {"timestamp": now(), "dataset": "diagnostic", "action": "unknown", "host": "unknown", "country": "XX", "reason": "normalization_error"}
+sinks:
+  loki:
+    type: loki
+    inputs: [normalize, sanitize_dropped]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      source: akamai_siem
+      dataset: "{{ dataset }}"
+      host: "{{ host }}"
+      action: "{{ action }}"
+      country: "{{ country }}"
+    acknowledgements:
+      enabled: true
+    batch:
+      max_bytes: 262144
+      timeout_secs: 2
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: block
+tests:
+  - name: synthetic security event and enrichment
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"type":"akamai_siem","format":"json","version":"1.0","attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"VEVTVC1SVUxF","ruleTags":"VEVTVA%3D%3D"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/order/123?token=never-store","requestHeaders":"never-store","method":"GET","status":"403"},"geo":{"country":"SG","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "waf")
+              assert_eq!(.asn_name, "Documentation network")
+              assert_eq!(.asn_registration_country, "XX")
+              assert_eq!(.country, "SG")
+              assert_eq!(.path_group, "API route")
+              assert_eq!(.action, "deny")
+              assert_eq!(.status, 403)
+              assert_eq!(.rule_tags, ["TEST"])
+              assert!(!contains(encode_json(.), "never-store"))
+  - name: reject invalid record without retaining payload
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: 'secret-invalid'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "diagnostic")
+              assert!(!contains(encode_json(.), "secret-invalid"))
+) || match(segment, r'(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} ?? "unknown"
+        if !match(client_ip, r'^[0-9a-fA-F:.]{3,45}$') { client_ip = "unknown" }
+        . = {
+          "timestamp": event_time,
+          "received_at": received,
+          "dataset": "waf",
+          "host": host,
+          "action": action,
+          "country": country,
+          "city": to_string(payload.geo.city) ?? "",
+          "client_ip": client_ip,
+          "asn": asn,
+          "asn_name": asn_name,
+          "asn_registration_country": asn_country,
+          "asn_type": asn_type,
+          "asn_network_role": asn_role,
+          "primary_rule": primary_rule,
+          "rule_ids": rule_ids,
+          "rule_tags": rule_tags,
+          "path_group": path_group,
+          "method": to_string(payload.httpMessage.method) ?? "",
+          "status": to_int(payload.httpMessage.status) ?? 0,
+          "request_id": to_string(payload.httpMessage.requestId) ?? "",
+          "policy_id": to_string(payload.attackData.policyId) ?? "",
+          "event_time_valid": valid_time,
+          "ingestion_lag_seconds": lag
+        }
+      }
+  sanitize_dropped:
+    type: remap
+    inputs: [normalize.dropped]
+    source: |-
+      . = {"timestamp": now(), "dataset": "diagnostic", "action": "unknown", "host": "unknown", "country": "XX", "reason": "normalization_error"}
+sinks:
+  loki:
+    type: loki
+    inputs: [normalize, sanitize_dropped]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      source: akamai_siem
+      dataset: "{{ dataset }}"
+      host: "{{ host }}"
+      action: "{{ action }}"
+      country: "{{ country }}"
+    acknowledgements:
+      enabled: true
+    batch:
+      max_bytes: 262144
+      timeout_secs: 2
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: block
+tests:
+  - name: synthetic security event and enrichment
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"type":"akamai_siem","format":"json","version":"1.0","attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"VEVTVC1SVUxF","ruleTags":"VEVTVA%3D%3D"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/order/123?token=never-store","requestHeaders":"never-store","method":"GET","status":"403"},"geo":{"country":"SG","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "waf")
+              assert_eq!(.asn_name, "Documentation network")
+              assert_eq!(.asn_registration_country, "XX")
+              assert_eq!(.country, "SG")
+              assert_eq!(.path_group, "API route")
+              assert_eq!(.action, "deny")
+              assert_eq!(.status, 403)
+              assert_eq!(.rule_tags, ["TEST"])
+              assert!(!contains(encode_json(.), "never-store"))
+  - name: reject invalid record without retaining payload
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: 'secret-invalid'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.dataset, "diagnostic")
+              assert!(!contains(encode_json(.), "secret-invalid"))
+) {
+                  safe_parts = push(safe_parts, ":id")
+                } else if includes(safe_words, segment) {
+                  safe_parts = push(safe_parts, segment)
+                } else {
+                  safe_parts = push(safe_parts, ":segment")
+                }
+              }
+            }
+            endpoint = "/" + join(safe_parts, "/")
+            if length(split(path, "/")) > 9 { endpoint = endpoint + "/:tail" }
+            endpoint_kind = "Normalized pattern"
+            # Do not rank ambiguous shapes as if they were real routes.
+            if includes(safe_parts, ":segment") || length(split(path, "/")) > 9 {
+              endpoint = "Other / unclassified"
+              endpoint_kind = "Unclassified route"
+            }
+          }
+        }
         client_ip = to_string(payload.attackData.clientIP) ?? "unknown"
         if !match(client_ip, r'^[0-9a-fA-F:.]{3,45}$') { client_ip = "unknown" }
         . = {
@@ -180,3 +718,35 @@ tests:
             source: |-
               assert_eq!(.dataset, "diagnostic")
               assert!(!contains(encode_json(.), "secret-invalid"))
+
+  - name: encoded rule list and recognized endpoint
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"OTUwMDAy%3BOTUwMDA2","ruleMessages":"Q3Jvc3Mtc2l0ZSBTY3JpcHRpbmcgKFhTUykgQXR0YWNr"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/transaction/123?token=never-store","method":"get","status":"403"},"geo":{"country":"ID","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.rule_ids, ["950002", "950006"])
+              assert_eq!(.rule_category, "Cross-site scripting")
+              assert_eq!(.endpoint, "/api/transaction/:id")
+              assert_eq!(.endpoint_kind, "Approved route")
+              assert_eq!(.method, "GET")
+              assert!(!contains(encode_json(.), "never-store"))
+  - name: unrecognized paths remain redacted
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"OTUwMDAy%3BOTUwMDA2","ruleMessages":"Q3Jvc3Mtc2l0ZSBTY3JpcHRpbmcgKFhTUykgQXR0YWNr"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/private-customer-secret?token=never-store","method":"get","status":"403"},"geo":{"country":"ID","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "Other / unclassified")
+              assert!(!contains(encode_json(.), "private-customer-secret"))
+              assert!(!contains(encode_json(.), "never-store"))

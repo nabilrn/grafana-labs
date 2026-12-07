@@ -7,39 +7,23 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
-    "from": "now-1h",
+    "from": "now-15m",
     "to": "now"
   },
   "editable": true,
   "graphTooltip": 1,
   "panels": [
     {
-      "id": 20,
-      "title": "Cara membaca dashboard",
-      "type": "text",
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 24,
-        "h": 3
-      },
-      "description": "Panduan operator.",
-      "options": {
-        "mode": "markdown",
-        "content": "**Akamai WAF | Security Operations**\n\nPilih waktu dan filter di atas. Event WAF bukan seluruh traffic aplikasi. Blocked = `deny` / `block`. Satu event tidak otomatis berarti satu insiden. Semua ranking menampilkan Top 3 pada rentang terpilih."
-      }
-    },
-    {
       "id": 21,
       "title": "Total event WAF",
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 3,
+        "y": 0,
         "w": 6,
         "h": 4
       },
@@ -59,7 +43,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "locale",
           "decimals": 0,
           "noValue": "No data",
           "color": {
@@ -94,7 +78,7 @@
       "type": "stat",
       "gridPos": {
         "x": 6,
-        "y": 3,
+        "y": 0,
         "w": 6,
         "h": 4
       },
@@ -114,7 +98,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "locale",
           "decimals": 0,
           "noValue": "No data",
           "color": {
@@ -149,7 +133,7 @@
       "type": "stat",
       "gridPos": {
         "x": 12,
-        "y": 3,
+        "y": 0,
         "w": 6,
         "h": 4
       },
@@ -169,7 +153,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
+          "unit": "locale",
           "decimals": 0,
           "noValue": "No data",
           "color": {
@@ -204,7 +188,7 @@
       "type": "stat",
       "gridPos": {
         "x": 18,
-        "y": 3,
+        "y": 0,
         "w": 6,
         "h": 4
       },
@@ -254,26 +238,12 @@
       ]
     },
     {
-      "id": 25,
-      "title": "01 · Kapan aktivitas terjadi?",
-      "type": "row",
-      "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 24,
-        "h": 1
-      },
-      "description": "",
-      "collapsed": false,
-      "panels": []
-    },
-    {
       "id": 1,
-      "title": "Jumlah event per menit menurut action",
+      "title": "WAF activity · events per minute",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 4,
         "w": 24,
         "h": 8
       },
@@ -360,11 +330,11 @@
     },
     {
       "id": 26,
-      "title": "02 · Aplikasi dan route mana yang paling banyak tercatat?",
+      "title": "Application & endpoint intelligence",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 12,
         "w": 24,
         "h": 1
       },
@@ -374,40 +344,15 @@
     },
     {
       "id": 3,
-      "title": "Top 3 hostname",
-      "type": "bargauge",
+      "title": "Top 3 applications",
+      "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 13,
         "w": 12,
-        "h": 7
+        "h": 5
       },
-      "description": "Hostname aplikasi dengan event WAF terbanyak.",
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "namePlacement": "auto",
-        "valueMode": "color"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "orange"
-          }
-        },
-        "overrides": []
-      },
+      "description": "Hostnames ranked by WAF records.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -419,50 +364,116 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3, sum by (host) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
+          "expr": "sort_desc(topk(3,sum by (host) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{host}}"
+          "legendFormat": ""
         }
-      ]
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "host": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "host": "Hostname",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 6,
-      "title": "Top 3 kategori route",
-      "type": "bargauge",
+      "title": "Top 3 route families",
+      "type": "table",
       "gridPos": {
         "x": 12,
-        "y": 17,
+        "y": 13,
         "w": 12,
-        "h": 7
+        "h": 5
       },
-      "description": "Kategori route hasil normalisasi. URL endpoint asli tidak disimpan.",
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "namePlacement": "auto",
-        "valueMode": "color"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "orange"
-          }
-        },
-        "overrides": []
-      },
+      "description": "Coarse route categories, also available in older records.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -474,21 +485,249 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3, sum by (path_group) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json path_group=\"path_group\" | __error__=\"\" | keep path_group [$__range])))",
+          "expr": "sort_desc(topk(3,sum by (path_group) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json path_group=\"path_group\" | __error__=\"\" | keep path_group [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{path_group}}"
+          "legendFormat": ""
         }
-      ]
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "path_group": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "path_group": "Route",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "title": "Top 3 recognized endpoints",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 5
+      },
+      "description": "Only new normalized/approved endpoints; arbitrary paths excluded.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "host": 0,
+              "method": 1,
+              "endpoint": 2,
+              "Value": 3,
+              "Value #A": 3
+            },
+            "renameByName": {
+              "host": "Hostname",
+              "method": "Method",
+              "endpoint": "Endpoint",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Method"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 27,
-      "title": "03 · Dari mana event berasal?",
+      "title": "Client network intelligence",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 23,
         "w": 24,
         "h": 1
       },
@@ -498,127 +737,36 @@
     },
     {
       "id": 2,
-      "title": "Top 3 negara asal (kode ISO)",
-      "type": "bargauge",
-      "gridPos": {
-        "x": 0,
-        "y": 25,
-        "w": 12,
-        "h": 7
-      },
-      "description": "Kode negara dari geolokasi client IP; XX = tidak diketahui.",
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "namePlacement": "auto",
-        "valueMode": "color"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          }
-        },
-        "overrides": []
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "topk(3, sum by (country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{country}}"
-        }
-      ]
-    },
-    {
-      "id": 28,
-      "title": "Top 3 jaringan sumber (ASN)",
-      "type": "bargauge",
-      "gridPos": {
-        "x": 12,
-        "y": 25,
-        "w": 12,
-        "h": 7
-      },
-      "description": "Organisasi ASN berdasarkan enrichment; unknown berarti belum terpetakan. Bukan identitas individu.",
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "namePlacement": "auto",
-        "valueMode": "color"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "blue"
-          }
-        },
-        "overrides": []
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "topk(3, sum by (asn,asn_name) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | keep asn,asn_name [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "AS{{asn}} · {{asn_name}}"
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "title": "Top 3 sumber IP / ASN",
+      "title": "Top 3 source countries",
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 32,
-        "w": 24,
-        "h": 6
+        "y": 24,
+        "w": 12,
+        "h": 5
       },
-      "description": "Top kombinasi IP, ASN dan negara asal. Bukan identitas pelaku. Ranking dapat dibatasi oleh limit seri Loki.",
+      "description": "Source IP geolocation ISO codes.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(topk(3,sum by (country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
       "options": {
         "showHeader": true,
+        "cellHeight": "sm",
         "sortBy": [
           {
             "displayName": "Events",
@@ -626,8 +774,52 @@
           }
         ]
       },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "country": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "country": "Country",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
         "overrides": [
           {
             "matcher": {
@@ -636,14 +828,205 @@
             },
             "properties": [
               {
-                "id": "unit",
-                "value": "none"
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
               },
               {
-                "id": "decimals",
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "min",
                 "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "title": "Top 3 ASN / organizations",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 5
+      },
+      "description": "ASN owner, not individual identity.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(topk(3,sum by (asn,asn_name) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | keep asn,asn_name [$__range]))))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "asn": 0,
+              "asn_name": 1,
+              "Value": 2,
+              "Value #A": 2
+            },
+            "renameByName": {
+              "asn": "ASN",
+              "asn_name": "Organization",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ASN"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "title": "Top 3 client IPs",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 5
+      },
+      "description": "Ranked IP/ASN/country combinations; high cardinality limit still applies.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(topk(3,sum by (client_ip,asn,asn_name,country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json client_ip=\"client_ip\",asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | client_ip!=\"unknown\" | client_ip!=\"\" | keep client_ip,asn,asn_name,country [$__range]))))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
           }
         ]
       },
@@ -665,44 +1048,119 @@
               "country": 1,
               "asn": 2,
               "asn_name": 3,
-              "Value": 4
+              "Value": 4,
+              "Value #A": 4
             },
             "renameByName": {
-              "Value": "Events",
               "client_ip": "Source IP",
+              "country": "Country",
               "asn": "ASN",
               "asn_name": "Organization",
-              "country": "Source country"
+              "Value": "Events",
+              "Value #A": "Events"
             }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
           }
         }
       ],
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
           },
-          "expr": "topk(3, sum by (client_ip,asn,asn_name,country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json client_ip=\"client_ip\",asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | keep client_ip,asn,asn_name,country [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ]
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 350
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ASN"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 29,
-      "title": "04 · Rule WAF dan keputusan keamanan",
+      "title": "WAF decisions & rule intelligence",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 34,
         "w": 24,
         "h": 1
       },
@@ -711,41 +1169,16 @@
       "panels": []
     },
     {
-      "id": 5,
-      "title": "Top 3 WAF rule ID",
-      "type": "bargauge",
+      "id": 30,
+      "title": "WAF action breakdown",
+      "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 35,
         "w": 12,
-        "h": 7
+        "h": 6
       },
-      "description": "Rule ID utama (rule pertama dalam record); bukan nama atau jenis serangan.",
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "namePlacement": "auto",
-        "valueMode": "color"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "red"
-          }
-        },
-        "overrides": []
-      },
+      "description": "Observed applied actions.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -757,50 +1190,116 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3, sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range])))",
+          "expr": "sort_desc(sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{primary_rule}}"
+          "legendFormat": ""
         }
-      ]
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "action": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "action": "Action",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      }
     },
     {
-      "id": 30,
-      "title": "Top 3 WAF action",
-      "type": "bargauge",
+      "id": 5,
+      "title": "Top 3 primary WAF rules",
+      "type": "table",
       "gridPos": {
         "x": 12,
-        "y": 39,
+        "y": 35,
         "w": 12,
-        "h": 7
+        "h": 6
       },
-      "description": "Keputusan WAF dengan jumlah record terbanyak. Action lain tetap tersedia via filter.",
-      "options": {
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "showUnfilled": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "namePlacement": "auto",
-        "valueMode": "color"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "orange"
-          }
-        },
-        "overrides": []
-      },
+      "description": "First decoded rule ID in each event.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -812,17 +1311,350 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3, sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
+          "expr": "sort_desc(topk(3,sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{action}}"
+          "legendFormat": ""
         }
-      ]
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "primary_rule": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "primary_rule": "Rule ID",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 33,
+      "title": "Top 3 rule categories",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 5
+      },
+      "description": "Heuristic categories from rule tags/messages, one per new record.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(topk(3,sum by (rule_category) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json rule_category=\"rule_category\" | __error__=\"\" | rule_category!=\"\" | keep rule_category [$__range]))))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "rule_category": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "rule_category": "Category",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 34,
+      "title": "Endpoint parsing coverage",
+      "type": "table",
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 5
+      },
+      "description": "New normalized records by classification outcome.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(sum by (endpoint_kind) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind!=\"\" | keep endpoint_kind [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "endpoint_kind": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "endpoint_kind": "Classification",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 31,
-      "title": "05 · Detail event dan keterlambatan data",
+      "title": "Event investigation",
       "type": "row",
       "gridPos": {
         "x": 0,
@@ -836,7 +1668,7 @@
     },
     {
       "id": 7,
-      "title": "Event terbaru · waktu, action, IP, host, route, rule",
+      "title": "Recent WAF events · IP | host | endpoint | rule",
       "type": "logs",
       "gridPos": {
         "x": 0,
@@ -844,7 +1676,7 @@
         "w": 24,
         "h": 10
       },
-      "description": "Log terbaru dari filter terpilih; tampilan ringkas. Expand untuk detail label. Untuk JSON lengkap gunakan Explore dengan selector yang sama tanpa line_format.",
+      "description": "New fields available only for newly normalized records; use Explore for full normalized JSON.",
       "options": {
         "showTime": true,
         "showLabels": false,
@@ -868,7 +1700,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json | line_format \"{{.action}} | {{.client_ip}} | {{.host}} | {{.method}} {{.path_group}} | HTTP {{.status}} | rule={{.primary_rule}} | ASN={{.asn}}\"",
+          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json | line_format \"{{.action}} | {{.client_ip}} | {{.host}} | {{.method}} {{if .endpoint}}{{.endpoint}}{{else}}{{.path_group}}{{end}} | HTTP {{.status}} | {{if .rule_category}}{{.rule_category}}{{else}}Legacy{{end}} | rule={{.primary_rule}} | ASN={{.asn}}\"",
           "queryType": "range",
           "instant": false,
           "range": true,
@@ -884,7 +1716,7 @@
         "x": 0,
         "y": 57,
         "w": 24,
-        "h": 7
+        "h": 6
       },
       "description": "Waktu dari timestamp event sampai diterima Vector; p95 selama 5 menit. Jika tidak ada data, ini tidak membuktikan pipeline down atau sehat.",
       "options": {
@@ -926,6 +1758,22 @@
           "legendFormat": "p95 lag"
         }
       ]
+    },
+    {
+      "id": 20,
+      "title": "Interpretation notes",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 3
+      },
+      "description": "",
+      "options": {
+        "mode": "markdown",
+        "content": "WAF records are not all HTTP traffic or unique incidents. Blocked = deny/block. Rule categories are heuristic. Recognized endpoints exclude arbitrary raw paths. New parser fields apply to newly ingested events only. Shorten the time range if IP rankings exceed Loki series limits."
+      }
     }
   ],
   "templating": {

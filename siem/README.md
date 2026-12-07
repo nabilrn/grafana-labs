@@ -20,6 +20,7 @@ chmod 600 .env
 nano .env
 podman-compose up -d loki grafana
 python3 refresh-asn.py
+cp -n enrichment/endpoints.example.csv enrichment/endpoints.csv
 podman-compose run --rm --no-deps vector validate --no-environment /etc/vector/vector.yaml
 podman-compose build s3-poller
 podman-compose up -d vector s3-poller
@@ -37,7 +38,7 @@ The collector downloads only pending objects, checks ETag, accepts gzip/plain ND
 
 ## Dashboard and ASN
 
-Eight native panels, no Stat/Text cards and no plugins; default 15m, refresh 30s, Loki retention 7d. Throughput by WAF action, geography, top 3 applications, IP/ASN owner and country, primary WAF rule, route family, event explorer and p95 delivery lag. Source IP country differs from ASN registration country. Only approved normalized fields are retained; arbitrary paths, raw headers and query strings are redacted. Unknown ASN classifications remain unknown. Primary-rule rankings count only the first decoded rule. No total application traffic or attack success inferred. Geomap uses country centroids, external tiles may require approval. Long time ranges can still hit Loki limits.
+Named, sorted ranking tables based on the existing lab table pattern. Default 15m, refresh 1m. Recognized endpoint parsing uses a local allowlist and bounded safe vocabulary with numeric/UUID masking; copy the example CSV once and keep company routes only in the ignored local file. Rule lists are URL-decoded before splitting; fixed rule categories are inferred from tags/messages, not confirmed incidents. Raw messages, arbitrary paths, query strings and headers are not retained. New fields apply only to new records. Long ranges may hit series limits. Use the live dashboard rather than a static snapshot.
 
 ASN lookup is local using ipverse/as-metadata (CC0). Refresh with python3 refresh-asn.py, then restart only Vector. If GitHub access is restricted use --input /path/to/approved/as.json. No source IP is sent to enrichment providers. Monitor discovery duration, listed/new/pending counts and delivery failures with poller logs. The pipeline does not install system boot units automatically.
 
