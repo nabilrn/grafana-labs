@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 8,
+  "version": 9,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -19,15 +19,15 @@
   "panels": [
     {
       "id": 21,
-      "title": "WAF Events",
+      "title": "Total WAF Events",
       "type": "stat",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 3
       },
-      "description": "All WAF events in the selected time range, not total application traffic.",
+      "description": "Observed security events; not all application traffic.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -64,7 +64,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))",
+          "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -77,12 +77,12 @@
       "title": "Blocked Requests",
       "type": "stat",
       "gridPos": {
-        "x": 6,
+        "x": 4,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 3
       },
-      "description": "WAF events with a deny or block action.",
+      "description": "Deny or block actions, regardless of HTTP status.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -119,7 +119,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" [$__range])) or (0 * sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))))",
+          "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -129,15 +129,15 @@
     },
     {
       "id": 35,
-      "title": "Block Rate",
+      "title": "WAF Block Rate",
       "type": "stat",
       "gridPos": {
-        "x": 12,
+        "x": 8,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 3
       },
-      "description": "Blocked events divided by all WAF events in the selected range and filters.",
+      "description": "Blocked / observed WAF events. Empty when there are no events.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -174,7 +174,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "100 * (sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" [$__range])) or (0 * sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))) / sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))",
+          "expr": "100 * (sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0)) / ((sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [$__range])) or vector(0)) > 0)",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -183,16 +183,16 @@
       ]
     },
     {
-      "id": 24,
-      "title": "Average EPS",
+      "id": 38,
+      "title": "Unique Source IPs",
       "type": "stat",
       "gridPos": {
-        "x": 18,
+        "x": 12,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 3
       },
-      "description": "Average events per second in the selected range.",
+      "description": "Distinct known IPs in blocked events; shorter ranges reduce series limits.",
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -208,8 +208,63 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: eps",
-          "decimals": 2,
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "(count(sum by (f_ip) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | f_ip!=\"\" | f_ip!=\"unknown\" | keep f_ip [$__range]))) or vector(0))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "title": "Unique ASNs",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "description": "Distinct known ASNs in blocked events.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
           "noValue": "No data",
           "color": {
             "mode": "fixed",
@@ -229,7 +284,62 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))",
+          "expr": "(count(sum by (f_asn) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | f_asn!=\"\" | f_asn!=\"unknown\" | keep f_asn [$__range]))) or vector(0))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "title": "Unique Endpoints",
+      "type": "stat",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 3
+      },
+      "description": "Distinct normalized blocked paths; legacy ambiguous paths excluded.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "(count(sum by (f_endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | f_endpoint!=\"\" | keep f_endpoint [$__range]))) or vector(0))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -239,15 +349,15 @@
     },
     {
       "id": 1,
-      "title": "WAF Activity (EPS)",
+      "title": "Blocked Requests Over Time",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
         "y": 3,
-        "w": 16,
-        "h": 6
+        "w": 9,
+        "h": 7
       },
-      "description": "All events versus blocked events, using a rolling 60-second average.",
+      "description": "Blocked events per minute (rolling 60-second count).",
       "interval": "1m",
       "options": {
         "legend": {
@@ -256,19 +366,19 @@
           "calcs": []
         },
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "desc"
         }
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: eps",
-          "decimals": 2,
+          "unit": "locale",
+          "decimals": 0,
           "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
-            "fillOpacity": 10,
+            "fillOpacity": 20,
             "showPoints": "never",
             "stacking": {
               "mode": "none",
@@ -280,21 +390,6 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "All Events"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
               "options": "Blocked"
             },
             "properties": [
@@ -320,19 +415,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [1m]))",
-          "queryType": "range",
-          "instant": false,
-          "range": true,
-          "legendFormat": "All Events"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "(sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" [1m])) or (0 * sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [1m]))))",
+          "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | keep host,action,country [1m]))",
           "queryType": "range",
           "instant": false,
           "range": true,
@@ -342,16 +425,81 @@
       "maxDataPoints": 720
     },
     {
-      "id": 30,
-      "title": "WAF Actions",
+      "id": 45,
+      "title": "Detection Categories",
+      "description": "Distribution of inferred WAF detection categories for blocked events; not a confirmed root cause.",
+      "type": "piechart",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sum by (rule_category) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json rule_category=\"rule_category\" | __error__=\"\" | rule_category!=\"\" | keep rule_category [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{rule_category}}"
+        }
+      ],
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 3,
+        "w": 7,
+        "h": 7
+      }
+    },
+    {
+      "id": 28,
+      "title": "Top Blocked ASN / Provider",
       "type": "table",
       "gridPos": {
         "x": 16,
         "y": 3,
         "w": 8,
-        "h": 6
+        "h": 7
       },
-      "description": "Deny/block means blocked; alert/monitor means detected without blocking.",
+      "description": "Top 3 network operators by blocked events.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -363,476 +511,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sort_desc(sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Events",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "action": 0,
-              "Value": 1,
-              "Value #A": 1
-            },
-            "renameByName": {
-              "action": "Action",
-              "Value": "Events",
-              "Value #A": "Events"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Events",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "custom": {
-            "align": "auto",
-            "inspect": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Events"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 130
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 26,
-      "title": "01 · What is being blocked?",
-      "type": "row",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 42,
-      "title": "Top Blocked Endpoints",
-      "type": "table",
-      "gridPos": {
-        "x": 0,
-        "y": 10,
-        "w": 24,
-        "h": 5
-      },
-      "description": "Top 3 blocked WAF routes. Legacy ambiguous patterns excluded; current action filter applies.",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Blocked",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "host": 0,
-              "method": 1,
-              "endpoint": 2,
-              "Value": 3,
-              "Value #A": 3
-            },
-            "renameByName": {
-              "host": "Application",
-              "method": "HTTP",
-              "endpoint": "Endpoint",
-              "Value": "Blocked",
-              "Value #A": "Blocked"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Blocked",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "custom": {
-            "align": "auto",
-            "inspect": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Blocked"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 160
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "HTTP"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 90
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Classification"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 145
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Application"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 230
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 32,
-      "title": "Top Observed Endpoints",
-      "type": "table",
-      "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 24,
-        "h": 5
-      },
-      "description": "Top 3 observed WAF routes (not all HTTP traffic). Legacy ambiguous patterns excluded; IDs and opaque values masked.",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Events",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "host": 0,
-              "method": 1,
-              "endpoint": 2,
-              "Value": 3,
-              "Value #A": 3
-            },
-            "renameByName": {
-              "host": "Application",
-              "method": "HTTP",
-              "endpoint": "Endpoint",
-              "Value": "Events",
-              "Value #A": "Events"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Events",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "custom": {
-            "align": "auto",
-            "inspect": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Events"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 160
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "HTTP"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 90
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Classification"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 145
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Application"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 230
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 27,
-      "title": "02 · Where do blocked requests come from?",
-      "type": "row",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 20,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 28,
-      "title": "Top Blocked Networks",
-      "type": "table",
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 12,
-        "h": 5
-      },
-      "description": "Top 3 ASNs/providers by deny/block events. ASN does not identify an individual attacker.",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "sort_desc(topk(3,sum by (asn,asn_name) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | asn!=\"unknown\" | asn!=\"\" | keep asn,asn_name [$__range]))))",
+          "expr": "sort_desc(topk(3,sum by (asn,asn_name) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | asn!=\"\" | asn!=\"unknown\" | keep asn,asn_name [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -946,14 +625,524 @@
       }
     },
     {
+      "id": 37,
+      "title": "Blocked Request Logs · Detail",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 13
+      },
+      "description": "One row per blocked WAF event. IP, country, ASN, network provider, target, method, normalized endpoint, HTTP response, action, inferred category and first decoded rule ID. Up to 200 latest matching records; masked and missing paths remain visible.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Time",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 168
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 168
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 76
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ASN"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 82
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Provider"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 185
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Host"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 215
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Method"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 76
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endpoint"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 390
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 104
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Action"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "deny": {
+                        "text": "DENY",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "block": {
+                        "text": "BLOCK",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Detection Category"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 195
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rule ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Policy ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 125
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Request ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 175
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Endpoint Parsing"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 145
+              }
+            ]
+          }
+        ]
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*`",
+          "queryType": "range",
+          "instant": false,
+          "range": true,
+          "legendFormat": "",
+          "maxLines": 200
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "Line",
+            "format": "json",
+            "replace": false
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Time",
+                "time",
+                "client_ip",
+                "country",
+                "asn",
+                "asn_name",
+                "host",
+                "method",
+                "endpoint",
+                "status",
+                "action",
+                "rule_category",
+                "primary_rule",
+                "policy_id",
+                "request_id",
+                "endpoint_kind"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "Time": 0,
+              "time": 1,
+              "client_ip": 2,
+              "country": 3,
+              "asn": 4,
+              "asn_name": 5,
+              "host": 6,
+              "method": 7,
+              "endpoint": 8,
+              "status": 9,
+              "action": 10,
+              "rule_category": 11,
+              "primary_rule": 12,
+              "policy_id": 13,
+              "request_id": 14,
+              "endpoint_kind": 15
+            },
+            "renameByName": {
+              "client_ip": "Source IP",
+              "country": "Country",
+              "asn": "ASN",
+              "asn_name": "Provider",
+              "host": "Host",
+              "method": "Method",
+              "endpoint": "Endpoint",
+              "status": "HTTP Status",
+              "action": "Action",
+              "rule_category": "Detection Category",
+              "primary_rule": "Rule ID",
+              "policy_id": "Policy ID",
+              "request_id": "Request ID",
+              "endpoint_kind": "Endpoint Parsing"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Time",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "title": "Top Blocked Endpoints",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 14,
+        "h": 6
+      },
+      "description": "Top 3 blocked routes, grouped by target and HTTP method. Legacy ambiguous paths excluded.",
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Blocked",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "host": 0,
+              "method": 1,
+              "endpoint": 2,
+              "Value": 3,
+              "Value #A": 3
+            },
+            "renameByName": {
+              "host": "Application",
+              "method": "HTTP",
+              "endpoint": "Endpoint",
+              "Value": "Blocked",
+              "Value #A": "Blocked"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Blocked",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "inspect": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Blocked"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Application"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 4,
       "title": "Top Blocked Source IPs",
       "type": "table",
       "gridPos": {
-        "x": 12,
-        "y": 21,
-        "w": 12,
-        "h": 5
+        "x": 14,
+        "y": 23,
+        "w": 10,
+        "h": 6
       },
       "description": "Top 3 IP/ASN/country combinations by deny/block events. Shorten the time range if Loki reaches its series limit.",
       "datasource": {
@@ -967,7 +1156,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sort_desc(topk(3,sum by (client_ip,asn,asn_name,country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json client_ip=\"client_ip\",asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | client_ip!=\"unknown\" | client_ip!=\"\" | keep client_ip,asn,asn_name,country [$__range]))))",
+          "expr": "sort_desc(topk(3,sum by (client_ip,asn,asn_name,country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json client_ip=\"client_ip\",asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | client_ip!=\"\" | client_ip!=\"unknown\" | keep client_ip,asn,asn_name,country [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -996,15 +1185,15 @@
           "options": {
             "excludeByName": {
               "Time": true,
-              "Organization": true,
-              "asn_name": true
+              "Organization": true
             },
             "indexByName": {
               "client_ip": 0,
               "country": 1,
               "asn": 2,
-              "Value": 3,
-              "Value #A": 3
+              "asn_name": 3,
+              "Value": 4,
+              "Value #A": 4
             },
             "renameByName": {
               "client_ip": "Source IP",
@@ -1066,7 +1255,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 145
+                "value": 95
               }
             ]
           },
@@ -1078,7 +1267,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 190
+                "value": 140
               }
             ]
           },
@@ -1096,535 +1285,30 @@
           }
         ]
       }
-    },
-    {
-      "id": 29,
-      "title": "03 · What triggered the WAF?",
-      "type": "row",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 26,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 33,
-      "title": "Top Detection Categories",
-      "type": "table",
-      "gridPos": {
-        "x": 0,
-        "y": 27,
-        "w": 12,
-        "h": 5
-      },
-      "description": "Heuristic categories derived from rule tags/messages, not confirmed incidents. Includes all selected actions.",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "sort_desc(topk(3,sum by (rule_category) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json rule_category=\"rule_category\" | __error__=\"\" | rule_category!=\"\" | keep rule_category [$__range]))))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Events",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "rule_category": 0,
-              "Value": 1,
-              "Value #A": 1
-            },
-            "renameByName": {
-              "rule_category": "Category",
-              "Value": "Events",
-              "Value #A": "Events"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Events",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "custom": {
-            "align": "auto",
-            "inspect": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Events"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 130
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 5,
-      "title": "Top Triggered Rules",
-      "type": "table",
-      "gridPos": {
-        "x": 12,
-        "y": 27,
-        "w": 12,
-        "h": 5
-      },
-      "description": "First successfully decoded rule ID per event.",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "sort_desc(topk(3,sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range]))))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ],
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Events",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "indexByName": {
-              "primary_rule": 0,
-              "Value": 1,
-              "Value #A": 1
-            },
-            "renameByName": {
-              "primary_rule": "Rule ID",
-              "Value": "Events",
-              "Value #A": "Events"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Events",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "locale",
-          "decimals": 0,
-          "custom": {
-            "align": "auto",
-            "inspect": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Events"
-            },
-            "properties": [
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text",
-                  "sizing": "auto"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 130
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 31,
-      "title": "04 · Investigate recent events",
-      "type": "row",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 32,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 37,
-      "title": "Recent WAF Events",
-      "type": "table",
-      "gridPos": {
-        "x": 0,
-        "y": 33,
-        "w": 24,
-        "h": 10
-      },
-      "description": "Time, source IP, ASN, action, host, endpoint, HTTP status, category and rule ID. New parser fields are only available on newly ingested events.",
-      "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Time",
-            "desc": true
-          }
-        ]
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "inspect": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Action"
-            },
-            "properties": [
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "deny": {
-                        "text": "DENY",
-                        "color": "red",
-                        "index": 0
-                      },
-                      "block": {
-                        "text": "BLOCK",
-                        "color": "red",
-                        "index": 1
-                      },
-                      "alert": {
-                        "text": "ALERT",
-                        "color": "orange",
-                        "index": 2
-                      },
-                      "monitor": {
-                        "text": "MONITOR",
-                        "color": "orange",
-                        "index": 3
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-text"
-                }
-              },
-              {
-                "id": "custom.width",
-                "value": 90
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ASN"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 85
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Method"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 80
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "HTTP"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 70
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Source IP"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 180
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Country"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 75
-              }
-            ]
-          }
-        ]
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"}",
-          "queryType": "range",
-          "instant": false,
-          "range": true,
-          "legendFormat": "",
-          "maxLines": 100
-        }
-      ],
-      "transformations": [
-        {
-          "id": "extractFields",
-          "options": {
-            "source": "Line",
-            "format": "json",
-            "replace": false
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Time",
-                "time",
-                "client_ip",
-                "asn",
-                "asn_name",
-                "country",
-                "action",
-                "host",
-                "method",
-                "endpoint",
-                "path_group",
-                "status",
-                "rule_category",
-                "primary_rule"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Time": 0,
-              "time": 1,
-              "client_ip": 2,
-              "asn": 3,
-              "asn_name": 4,
-              "country": 5,
-              "action": 6,
-              "host": 7,
-              "method": 8,
-              "endpoint": 9,
-              "path_group": 10,
-              "status": 11,
-              "rule_category": 12,
-              "primary_rule": 13
-            },
-            "renameByName": {
-              "client_ip": "Source IP",
-              "asn": "ASN",
-              "asn_name": "Network operator",
-              "country": "Country",
-              "action": "Action",
-              "host": "Hostname",
-              "method": "Method",
-              "endpoint": "Endpoint",
-              "path_group": "Route family",
-              "status": "HTTP",
-              "rule_category": "Rule category",
-              "primary_rule": "Rule ID"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Time",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ]
     },
     {
       "id": 41,
-      "title": "Diagnostics & Advanced Analytics",
+      "title": "Advanced Analytics & Diagnostics",
       "type": "row",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 29,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
-          "id": 38,
-          "title": "Unique Source IPs",
+          "id": 24,
+          "title": "Average EPS",
           "type": "stat",
           "gridPos": {
             "x": 0,
-            "y": 44,
-            "w": 8,
+            "y": 30,
+            "w": 24,
             "h": 4
           },
-          "description": "Distinct source IPs; long ranges may exceed Loki's series limit.",
+          "description": "Average events per second in the selected range. Advanced scope: host and country only.",
           "options": {
             "reduceOptions": {
               "calcs": [
@@ -1640,8 +1324,8 @@
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "locale",
-              "decimals": 0,
+              "unit": "suffix: eps",
+              "decimals": 2,
               "noValue": "No data",
               "color": {
                 "mode": "fixed",
@@ -1661,7 +1345,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "count(sum by (client_ip) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json client_ip=\"client_ip\" | __error__=\"\" | client_ip!=\"\" | client_ip!=\"unknown\" | keep client_ip [$__range])))",
+              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [$__range]))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -1670,16 +1354,419 @@
           ]
         },
         {
+          "id": 30,
+          "title": "WAF Actions",
+          "type": "table",
+          "gridPos": {
+            "x": 0,
+            "y": 34,
+            "w": 24,
+            "h": 6
+          },
+          "description": "Deny/block means blocked; alert/monitor means detected without blocking. Advanced scope: host and country only.",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "siem-loki"
+              },
+              "expr": "sort_desc(sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [$__range])))",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "legendFormat": ""
+            }
+          ],
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "Events",
+                "desc": true
+              }
+            ]
+          },
+          "transformations": [
+            {
+              "id": "labelsToFields",
+              "options": {
+                "mode": "columns"
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "action": 0,
+                  "Value": 1,
+                  "Value #A": 1
+                },
+                "renameByName": {
+                  "action": "Action",
+                  "Value": "Events",
+                  "Value #A": "Events"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Events",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "decimals": 0,
+              "custom": {
+                "align": "auto",
+                "inspect": true
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Events"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic",
+                      "valueDisplayMode": "text",
+                      "sizing": "auto"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 130
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 32,
+          "title": "Top Observed Endpoints",
+          "type": "table",
+          "gridPos": {
+            "x": 0,
+            "y": 40,
+            "w": 24,
+            "h": 6
+          },
+          "description": "Top 3 observed WAF routes (not all HTTP traffic). Legacy ambiguous patterns excluded; IDs and opaque values masked. Advanced scope: host and country only.",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "siem-loki"
+              },
+              "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "legendFormat": ""
+            }
+          ],
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "Events",
+                "desc": true
+              }
+            ]
+          },
+          "transformations": [
+            {
+              "id": "labelsToFields",
+              "options": {
+                "mode": "columns"
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "host": 0,
+                  "method": 1,
+                  "endpoint": 2,
+                  "Value": 3,
+                  "Value #A": 3
+                },
+                "renameByName": {
+                  "host": "Application",
+                  "method": "HTTP",
+                  "endpoint": "Endpoint",
+                  "Value": "Events",
+                  "Value #A": "Events"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Events",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "decimals": 0,
+              "custom": {
+                "align": "auto",
+                "inspect": true
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Events"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic",
+                      "valueDisplayMode": "text",
+                      "sizing": "auto"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 160
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "HTTP"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 90
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Classification"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 145
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Application"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 230
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "title": "Top Triggered Rules",
+          "type": "table",
+          "gridPos": {
+            "x": 0,
+            "y": 46,
+            "w": 24,
+            "h": 6
+          },
+          "description": "First successfully decoded rule ID per event. Advanced scope: host and country only.",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "siem-loki"
+              },
+              "expr": "sort_desc(topk(3,sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range]))))",
+              "queryType": "instant",
+              "instant": true,
+              "range": false,
+              "legendFormat": ""
+            }
+          ],
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "sortBy": [
+              {
+                "displayName": "Events",
+                "desc": true
+              }
+            ]
+          },
+          "transformations": [
+            {
+              "id": "labelsToFields",
+              "options": {
+                "mode": "columns"
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "primary_rule": 0,
+                  "Value": 1,
+                  "Value #A": 1
+                },
+                "renameByName": {
+                  "primary_rule": "Rule ID",
+                  "Value": "Events",
+                  "Value #A": "Events"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "Events",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "locale",
+              "decimals": 0,
+              "custom": {
+                "align": "auto",
+                "inspect": true
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Events"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic",
+                      "valueDisplayMode": "text",
+                      "sizing": "auto"
+                    }
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "red"
+                    }
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 130
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
           "id": 23,
           "title": "Alert / Monitor",
           "type": "stat",
           "gridPos": {
-            "x": 8,
-            "y": 44,
-            "w": 8,
+            "x": 0,
+            "y": 52,
+            "w": 24,
             "h": 4
           },
-          "description": "Events with alert or monitor actions.",
+          "description": "Events with alert or monitor actions. Advanced scope: host and country only.",
           "options": {
             "reduceOptions": {
               "calcs": [
@@ -1716,7 +1803,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"alert|monitor\" [$__range])) or (0 * sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))))",
+              "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"alert|monitor\" [$__range])) or (0 * sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [$__range]))))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -1729,12 +1816,12 @@
           "title": "Ingestion Delay (p95)",
           "type": "timeseries",
           "gridPos": {
-            "x": 16,
-            "y": 44,
-            "w": 8,
-            "h": 4
+            "x": 0,
+            "y": 56,
+            "w": 24,
+            "h": 7
           },
-          "description": "95th percentile event-to-Vector delay over five minutes.",
+          "description": "95th percentile event-to-Vector delay over five minutes. Advanced scope: host and country only.",
           "options": {
             "legend": {
               "displayMode": "list",
@@ -1767,7 +1854,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "quantile_over_time(0.95, {source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json event_time_valid=\"event_time_valid\",ingestion_lag_seconds=\"ingestion_lag_seconds\" | event_time_valid=\"true\" | keep ingestion_lag_seconds | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
+              "expr": "quantile_over_time(0.95, {source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json event_time_valid=\"event_time_valid\",ingestion_lag_seconds=\"ingestion_lag_seconds\" | event_time_valid=\"true\" | keep ingestion_lag_seconds | unwrap ingestion_lag_seconds | __error__=\"\" [5m]) by ()",
               "queryType": "range",
               "instant": false,
               "range": true,
@@ -1781,11 +1868,11 @@
           "type": "timeseries",
           "gridPos": {
             "x": 0,
-            "y": 48,
+            "y": 63,
             "w": 24,
             "h": 7
           },
-          "description": "One-second event windows with a one-minute ingestion delay.",
+          "description": "One-second event windows with a one-minute ingestion delay. Advanced scope: host and country only.",
           "interval": "1s",
           "options": {
             "legend": {
@@ -1858,7 +1945,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [1s]))",
+              "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [1s]))",
               "queryType": "range",
               "instant": false,
               "range": true,
@@ -1870,7 +1957,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" [1s])) or (0 * sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [1s]))))",
+              "expr": "(sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" [1s])) or (0 * sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [1s]))))",
               "queryType": "range",
               "instant": false,
               "range": true,
@@ -1887,11 +1974,11 @@
           "type": "stat",
           "gridPos": {
             "x": 0,
-            "y": 55,
+            "y": 70,
             "w": 24,
             "h": 4
           },
-          "description": "1h, 12h, 24h and 7d averages. Ingestion may be incomplete.",
+          "description": "1h, 12h, 24h and 7d averages. Ingestion may be incomplete. Advanced scope: host and country only.",
           "options": {
             "reduceOptions": {
               "calcs": [
@@ -1929,7 +2016,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [1h]))",
+              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [1h]))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -1941,7 +2028,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [12h]))",
+              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [12h]))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -1953,7 +2040,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [24h]))",
+              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [24h]))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -1965,7 +2052,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [7d]))",
+              "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [7d]))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -1979,11 +2066,11 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 59,
-            "w": 12,
-            "h": 5
+            "y": 74,
+            "w": 24,
+            "h": 6
           },
-          "description": "Hostnames ranked by all selected WAF events.",
+          "description": "Hostnames ranked by all selected WAF events. Advanced scope: host and country only.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -1995,7 +2082,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sort_desc(topk(3,sum by (host) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))))",
+              "expr": "sort_desc(topk(3,sum by (host) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [$__range]))))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -2099,12 +2186,12 @@
           "title": "Source Countries · All Actions",
           "type": "table",
           "gridPos": {
-            "x": 12,
-            "y": 59,
-            "w": 12,
-            "h": 5
+            "x": 0,
+            "y": 80,
+            "w": 24,
+            "h": 6
           },
-          "description": "Countries based on source IP geolocation.",
+          "description": "Countries based on source IP geolocation. Advanced scope: host and country only.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2116,7 +2203,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sort_desc(topk(3,sum by (country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))))",
+              "expr": "sort_desc(topk(3,sum by (country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} [$__range]))))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -2221,11 +2308,11 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 64,
-            "w": 12,
-            "h": 5
+            "y": 86,
+            "w": 24,
+            "h": 6
           },
-          "description": "ASNs/providers across all selected WAF events.",
+          "description": "ASNs/providers across all selected WAF events. Advanced scope: host and country only.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2237,7 +2324,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sort_desc(topk(3,sum by (asn,asn_name) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | asn!=\"unknown\" | asn!=\"\" | keep asn,asn_name [$__range]))))",
+              "expr": "sort_desc(topk(3,sum by (asn,asn_name) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | asn!=\"unknown\" | asn!=\"\" | keep asn,asn_name [$__range]))))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -2355,12 +2442,12 @@
           "title": "Route Categories",
           "type": "table",
           "gridPos": {
-            "x": 12,
-            "y": 64,
-            "w": 12,
-            "h": 5
+            "x": 0,
+            "y": 92,
+            "w": 24,
+            "h": 6
           },
-          "description": "Broad route families.",
+          "description": "Broad route families. Advanced scope: host and country only.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2372,7 +2459,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sort_desc(topk(3,sum by (path_group) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json path_group=\"path_group\" | __error__=\"\" | keep path_group [$__range]))))",
+              "expr": "sort_desc(topk(3,sum by (path_group) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json path_group=\"path_group\" | __error__=\"\" | keep path_group [$__range]))))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -2477,11 +2564,11 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 69,
+            "y": 98,
             "w": 24,
-            "h": 5
+            "h": 6
           },
-          "description": "Endpoint parser coverage, including historical classifications and missing paths.",
+          "description": "Endpoint parser coverage, including historical classifications and missing paths. Advanced scope: host and country only.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"
@@ -2493,7 +2580,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "sort_desc(sum by (endpoint_kind) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind!=\"\" | keep endpoint_kind [$__range])))",
+              "expr": "sort_desc(sum by (endpoint_kind) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind!=\"\" | keep endpoint_kind [$__range])))",
               "queryType": "instant",
               "instant": true,
               "range": false,
@@ -2594,15 +2681,15 @@
         },
         {
           "id": 7,
-          "title": "Normalized Events · Fallback",
+          "title": "Blocked Events · Log Details",
           "type": "logs",
           "gridPos": {
             "x": 0,
-            "y": 74,
+            "y": 104,
             "w": 24,
             "h": 8
           },
-          "description": "Use if the recent-events table does not expose the expected fields.",
+          "description": "Fallback for the detailed table; full normalized event fields available in log details.",
           "options": {
             "showTime": true,
             "showLabels": false,
@@ -2626,7 +2713,7 @@
                 "type": "loki",
                 "uid": "siem-loki"
               },
-              "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json | line_format \"{{.action}} | {{.client_ip}} | {{.host}} | {{.method}} {{if .endpoint}}{{.endpoint}}{{else}}{{.path_group}}{{end}} | HTTP {{.status}} | {{if .rule_category}}{{.rule_category}}{{else}}Legacy{{end}} | rule={{.primary_rule}} | ASN={{.asn}}\"",
+              "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json | line_format \"{{.action}} | {{.client_ip}} | ASN={{.asn}} {{.asn_name}} | {{.host}} | {{.method}} {{.endpoint}} | HTTP {{.status}} | {{.rule_category}} | rule={{.primary_rule}}\"",
               "queryType": "range",
               "instant": false,
               "range": true,
@@ -2640,14 +2727,14 @@
           "type": "text",
           "gridPos": {
             "x": 0,
-            "y": 82,
+            "y": 112,
             "w": 24,
-            "h": 3
+            "h": 4
           },
           "description": "Data and parser limitations.",
           "options": {
             "mode": "markdown",
-            "content": "WAF records are not all HTTP traffic or unique incidents. Blocked = deny/block. Rule categories are heuristic. Recognized endpoints exclude arbitrary raw paths. New parser fields apply to newly ingested events only. Shorten the time range if IP rankings exceed Loki series limits."
+            "content": "Overview and blocked detail honor host, country, method, source IP, ASN, provider and endpoint filters. Advanced historical metrics use host/country (except the blocked logs fallback). WAF events are not total HTTP traffic or unique incidents. Blocked = deny/block. Detection categories and first decoded rule IDs are not definitive block causes. ASN is a network operator, not an individual. Unique counts or rankings can hit Loki series limits; shorten the selected range. Endpoint normalization is prospective, and old masked paths cannot be recovered from Loki."
           }
         }
       ]
@@ -2665,26 +2752,6 @@
         },
         "query": "label_values({source=\"akamai_siem\",dataset=\"waf\"},host)",
         "definition": "label_values({source=\"akamai_siem\",dataset=\"waf\"},host)",
-        "refresh": 2,
-        "multi": true,
-        "includeAll": true,
-        "allValue": ".*",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "options": []
-      },
-      {
-        "name": "action",
-        "label": "WAF Action",
-        "type": "query",
-        "datasource": {
-          "type": "loki",
-          "uid": "siem-loki"
-        },
-        "query": "label_values({source=\"akamai_siem\",dataset=\"waf\"},action)",
-        "definition": "label_values({source=\"akamai_siem\",dataset=\"waf\"},action)",
         "refresh": 2,
         "multi": true,
         "includeAll": true,
@@ -2714,8 +2781,75 @@
           "value": "$__all"
         },
         "options": []
+      },
+      {
+        "name": "method",
+        "label": "HTTP Method",
+        "type": "custom",
+        "query": "GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS,CONNECT,TRACE",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "source_ip",
+        "label": "Source IP",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "description": "Optional substring filter. Leave blank for all."
+      },
+      {
+        "name": "asn",
+        "label": "ASN",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "description": "Optional substring filter. Leave blank for all."
+      },
+      {
+        "name": "provider",
+        "label": "Provider",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "description": "Optional substring filter. Leave blank for all."
+      },
+      {
+        "name": "endpoint",
+        "label": "Endpoint",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "description": "Optional substring filter. Leave blank for all."
       }
     ]
   },
-  "description": "WAF overview → blocked endpoints → source networks → detections → recent events. Time, host, action and country filters apply to the main panels. Expand diagnostics when needed."
+  "description": "Blocked request intelligence: source IP, network provider, target endpoint, method, action and detection context. Main filters apply to overview and investigation; advanced diagnostics use host/country."
 }
