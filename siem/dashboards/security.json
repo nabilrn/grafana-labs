@@ -1,35 +1,77 @@
 {
   "uid": "ict-siem-security",
-  "title": "ICT · Akamai SIEM Security Operations",
+  "title": "ICT · Akamai WAF Command Center",
   "tags": [
     "akamai",
     "waf",
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "timezone": "Asia/Jakarta",
-  "refresh": "30s",
+  "refresh": "1m",
   "time": {
-    "from": "now-15m",
+    "from": "now-1h",
     "to": "now"
   },
   "editable": true,
   "graphTooltip": 1,
   "panels": [
     {
-      "id": 1,
-      "title": "Security event throughput · rolling 1m EPS",
-      "type": "timeseries",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
+      "id": 20,
+      "title": "Cara membaca dashboard",
+      "type": "text",
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 8
+        "h": 3
+      },
+      "description": "Panduan operator.",
+      "options": {
+        "mode": "markdown",
+        "content": "**Akamai WAF | Security Operations**\n\nPilih waktu dan filter di atas. Event WAF bukan seluruh traffic aplikasi. Blocked = `deny` / `block`. Satu event tidak otomatis berarti satu insiden. Semua ranking menampilkan Top 3 pada rentang terpilih."
+      }
+    },
+    {
+      "id": 21,
+      "title": "Total event WAF",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Jumlah record WAF pada rentang dan filter terpilih. Bukan total request aplikasi.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
       },
       "targets": [
         {
@@ -38,22 +80,210 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sum by (action) (rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"}[1m]))",
-          "queryType": "range",
-          "instant": false,
-          "range": true,
-          "legendFormat": "{{action}}"
+          "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
         }
-      ],
+      ]
+    },
+    {
+      "id": 22,
+      "title": "Event diblokir",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Event dengan appliedAction deny atau block. Mengikuti filter dashboard.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "Event alert / monitor",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Event dengan appliedAction alert atau monitor; bukan bukti request berhasil.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sum(count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"alert|monitor\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Rata-rata EPS",
+      "type": "stat",
+      "gridPos": {
+        "x": 18,
+        "y": 3,
+        "w": 6,
+        "h": 4
+      },
+      "description": "Rata-rata event per detik sepanjang rentang terpilih.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: eps",
+          "decimals": 2,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "sum(rate({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "01 · Kapan aktivitas terjadi?",
+      "type": "row",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 1
+      },
+      "description": "",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 1,
+      "title": "Jumlah event per menit menurut action",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "description": "Setiap titik menunjukkan jumlah event dalam jendela satu menit. Bukan jumlah kumulatif atau jumlah serangan unik.",
+      "interval": "1m",
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
-          "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
-          ]
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -62,11 +292,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "suffix: eps",
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 18,
+            "lineWidth": 2,
+            "fillOpacity": 12,
             "showPoints": "never",
             "stacking": {
               "mode": "none",
@@ -74,103 +306,42 @@
             }
           }
         },
-        "overrides": []
-      },
-      "description": "Rate over one minute, not instantaneous one-second peak. Legend summarizes displayed EPS samples."
-    },
-    {
-      "id": 2,
-      "title": "Source geography · country-level",
-      "type": "geomap",
-      "datasource": {
-        "type": "loki",
-        "uid": "siem-loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 12,
-        "h": 9
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "expr": "sum by (country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range]))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": ""
-        }
-      ],
-      "options": {
-        "view": {
-          "id": "fit",
-          "lat": 0,
-          "lon": 0,
-          "zoom": 1
-        },
-        "basemap": {
-          "type": "default",
-          "name": "Basemap"
-        },
-        "layers": [
+        "overrides": [
           {
-            "type": "markers",
-            "name": "Source countries",
-            "location": {
-              "mode": "lookup",
-              "lookup": "country",
-              "gazetteer": "public/gazetteer/countries.json"
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(deny|block)$"
             },
-            "config": {
-              "showLegend": true,
-              "style": {
-                "size": {
-                  "field": "Value",
-                  "min": 5,
-                  "max": 30,
-                  "fixed": 8
-                },
-                "color": {
-                  "fixed": "red"
-                },
-                "opacity": 0.65
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
               }
-            }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(alert|monitor)$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
           }
         ]
       },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
-        }
-      ],
-      "description": "Akamai IP-derived country. Country centroids, not exact client location. Basemap may need approved external tiles."
-    },
-    {
-      "id": 3,
-      "title": "Targeted applications · top 3",
-      "type": "bargauge",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 8,
-        "w": 12,
-        "h": 9
       },
       "targets": [
         {
@@ -179,13 +350,39 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3,sum by (host) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
-          "queryType": "instant",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{host}}"
+          "expr": "sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [1m]))",
+          "queryType": "range",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{action}}"
         }
-      ],
+      ]
+    },
+    {
+      "id": 26,
+      "title": "02 · Aplikasi dan route mana yang paling banyak tercatat?",
+      "type": "row",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "description": "",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 3,
+      "title": "Top 3 hostname",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Hostname aplikasi dengan event WAF terbanyak.",
       "options": {
         "orientation": "horizontal",
         "displayMode": "basic",
@@ -195,33 +392,25 @@
             "lastNotNull"
           ],
           "values": false
-        }
+        },
+        "namePlacement": "auto",
+        "valueMode": "color"
       },
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "unit": "short",
+          "unit": "none",
+          "decimals": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "orange"
           }
         },
         "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "title": "Network origin intelligence · top 3 source IP groups",
-      "type": "table",
+      },
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 17,
-        "w": 24,
-        "h": 6
       },
       "targets": [
         {
@@ -230,13 +419,204 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3,sum by (client_ip,asn,asn_name,asn_registration_country,asn_type,country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json client_ip=\"client_ip\",asn=\"asn\",asn_name=\"asn_name\",asn_registration_country=\"asn_registration_country\",asn_type=\"asn_type\" | __error__=\"\" | keep client_ip,asn,asn_name,asn_registration_country,asn_type,country [$__range])))",
+          "expr": "topk(3, sum by (host) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": ""
+          "legendFormat": "{{host}}"
         }
-      ],
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Top 3 kategori route",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Kategori route hasil normalisasi. URL endpoint asli tidak disimpan.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "namePlacement": "auto",
+        "valueMode": "color"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "topk(3, sum by (path_group) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json path_group=\"path_group\" | __error__=\"\" | keep path_group [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{path_group}}"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "03 · Dari mana event berasal?",
+      "type": "row",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 1
+      },
+      "description": "",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 2,
+      "title": "Top 3 negara asal (kode ISO)",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Kode negara dari geolokasi client IP; XX = tidak diketahui.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "namePlacement": "auto",
+        "valueMode": "color"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "topk(3, sum by (country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{country}}"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "Top 3 jaringan sumber (ASN)",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Organisasi ASN berdasarkan enrichment; unknown berarti belum terpetakan. Bukan identitas individu.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "values": false
+        },
+        "namePlacement": "auto",
+        "valueMode": "color"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "topk(3, sum by (asn,asn_name) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | keep asn,asn_name [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "AS{{asn}} · {{asn_name}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Top 3 sumber IP / ASN",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 6
+      },
+      "description": "Top kombinasi IP, ASN dan negara asal. Bukan identitas pelaku. Ranking dapat dibatasi oleh limit seri Loki.",
       "options": {
         "showHeader": true,
         "sortBy": [
@@ -247,10 +627,25 @@
         ]
       },
       "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "transformations": [
         {
@@ -265,33 +660,26 @@
             "excludeByName": {
               "Time": true
             },
+            "indexByName": {
+              "client_ip": 0,
+              "country": 1,
+              "asn": 2,
+              "asn_name": 3,
+              "Value": 4
+            },
             "renameByName": {
               "Value": "Events",
               "client_ip": "Source IP",
               "asn": "ASN",
               "asn_name": "Organization",
-              "asn_registration_country": "ASN country",
-              "country": "Source country",
-              "asn_type": "Network type"
+              "country": "Source country"
             }
           }
         }
       ],
-      "description": "Top IP / ASN / country combinations. Registration country is not client geolocation; classification is approximate."
-    },
-    {
-      "id": 5,
-      "title": "Primary WAF rule · top 3",
-      "type": "bargauge",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 23,
-        "w": 12,
-        "h": 7
       },
       "targets": [
         {
@@ -300,13 +688,39 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3,sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range])))",
+          "expr": "topk(3, sum by (client_ip,asn,asn_name,country) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json client_ip=\"client_ip\",asn=\"asn\",asn_name=\"asn_name\" | __error__=\"\" | keep client_ip,asn,asn_name,country [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{primary_rule}}"
+          "legendFormat": ""
         }
-      ],
+      ]
+    },
+    {
+      "id": 29,
+      "title": "04 · Rule WAF dan keputusan keamanan",
+      "type": "row",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 1
+      },
+      "description": "",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 5,
+      "title": "Top 3 WAF rule ID",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Rule ID utama (rule pertama dalam record); bukan nama atau jenis serangan.",
       "options": {
         "orientation": "horizontal",
         "displayMode": "basic",
@@ -316,12 +730,15 @@
             "lastNotNull"
           ],
           "values": false
-        }
+        },
+        "namePlacement": "auto",
+        "valueMode": "color"
       },
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "unit": "short",
+          "unit": "none",
+          "decimals": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "red"
@@ -329,21 +746,9 @@
         },
         "overrides": []
       },
-      "description": "First decoded rule per event, not the total number of all triggered rules. All valid decoded IDs are retained in event details."
-    },
-    {
-      "id": 6,
-      "title": "Targeted route families · top 3",
-      "type": "bargauge",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 23,
-        "w": 12,
-        "h": 7
       },
       "targets": [
         {
@@ -352,13 +757,25 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "topk(3,sum by (path_group) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json path_group=\"path_group\" | __error__=\"\" | keep path_group [$__range])))",
+          "expr": "topk(3, sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range])))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{path_group}}"
+          "legendFormat": "{{primary_rule}}"
         }
-      ],
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Top 3 WAF action",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Keputusan WAF dengan jumlah record terbanyak. Action lain tetap tersedia via filter.",
       "options": {
         "orientation": "horizontal",
         "displayMode": "basic",
@@ -368,12 +785,15 @@
             "lastNotNull"
           ],
           "values": false
-        }
+        },
+        "namePlacement": "auto",
+        "valueMode": "color"
       },
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "unit": "short",
+          "unit": "none",
+          "decimals": 0,
           "color": {
             "mode": "fixed",
             "fixedColor": "orange"
@@ -381,21 +801,9 @@
         },
         "overrides": []
       },
-      "description": "Redacted route groups; arbitrary raw paths and query strings are not stored."
-    },
-    {
-      "id": 7,
-      "title": "Security event explorer",
-      "type": "logs",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 30,
-        "w": 24,
-        "h": 10
       },
       "targets": [
         {
@@ -404,18 +812,44 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"}",
-          "queryType": "range",
-          "instant": false,
-          "range": true,
-          "legendFormat": ""
+          "expr": "topk(3, sum by (action) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{action}}"
         }
-      ],
+      ]
+    },
+    {
+      "id": 31,
+      "title": "05 · Detail event dan keterlambatan data",
+      "type": "row",
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 1
+      },
+      "description": "",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 7,
+      "title": "Event terbaru · waktu, action, IP, host, route, rule",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 24,
+        "h": 10
+      },
+      "description": "Log terbaru dari filter terpilih; tampilan ringkas. Expand untuk detail label. Untuk JSON lengkap gunakan Explore dengan selector yang sama tanpa line_format.",
       "options": {
         "showTime": true,
         "showLabels": false,
         "showCommonLabels": false,
-        "wrapLogMessage": false,
+        "wrapLogMessage": true,
         "enableLogDetails": true,
         "sortOrder": "Descending"
       },
@@ -423,21 +857,60 @@
         "defaults": {},
         "overrides": []
       },
-      "description": "Normalized records; expand for ASN registration, rule IDs, source IP and request ID. No raw headers or query strings."
-    },
-    {
-      "id": 8,
-      "title": "Delivery lag · p95",
-      "type": "timeseries",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
       },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "siem-loki"
+          },
+          "expr": "{source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json | line_format \"{{.action}} | {{.client_ip}} | {{.host}} | {{.method}} {{.path_group}} | HTTP {{.status}} | rule={{.primary_rule}} | ASN={{.asn}}\"",
+          "queryType": "range",
+          "instant": false,
+          "range": true,
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Keterlambatan event (p95, detik)",
+      "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 57,
         "w": 24,
         "h": 7
+      },
+      "description": "Waktu dari timestamp event sampai diterima Vector; p95 selama 5 menit. Jika tidak ada data, ini tidak membuktikan pipeline down atau sehat.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "siem-loki"
       },
       "targets": [
         {
@@ -450,42 +923,16 @@
           "queryType": "range",
           "instant": false,
           "range": true,
-          "legendFormat": "p95 delivery lag"
+          "legendFormat": "p95 lag"
         }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
-          ]
-        },
-        "tooltip": {
-          "mode": "single"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 12,
-            "lineWidth": 1
-          }
-        },
-        "overrides": []
-      },
-      "description": "Event timestamp to Vector receipt; no data during idle periods is not proof of collector failure. Check SQS backlog and Vector logs separately."
+      ]
     }
   ],
   "templating": {
     "list": [
       {
         "name": "host",
-        "label": "Host",
+        "label": "Aplikasi / Host",
         "type": "query",
         "datasource": {
           "type": "loki",
@@ -505,7 +952,7 @@
       },
       {
         "name": "action",
-        "label": "Action",
+        "label": "WAF Action",
         "type": "query",
         "datasource": {
           "type": "loki",
@@ -525,7 +972,7 @@
       },
       {
         "name": "country",
-        "label": "Country",
+        "label": "Negara asal",
         "type": "query",
         "datasource": {
           "type": "loki",
