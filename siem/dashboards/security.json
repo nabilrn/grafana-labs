@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 10,
+  "version": 11,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -453,9 +453,15 @@
     },
     {
       "id": 45,
-      "title": "Detection Categories",
-      "description": "All matching WAF events. Unclassified means the current rule-tag/message parser did not identify a known category; it is not evidence of a harmless request.",
-      "type": "piechart",
+      "title": "Top Triggered Rules",
+      "type": "table",
+      "gridPos": {
+        "x": 9,
+        "y": 3,
+        "w": 7,
+        "h": 7
+      },
+      "description": "Top 3 first decoded rule IDs per WAF event; full decoded rule lists are in WAF Request Logs.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -467,53 +473,105 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sum by (rule_category) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json rule_category=\"rule_category\" | __error__=\"\" | rule_category!=\"\" | keep rule_category [$__range]))",
+          "expr": "sort_desc(topk(3,sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json f_ip=\"client_ip\",f_asn=\"asn\",f_provider=\"asn_name\",f_method=\"method\",f_endpoint=\"endpoint\" | __error__=\"\" | f_ip=~`.*${source_ip:regex}.*` | f_asn=~`.*${asn:regex}.*` | f_provider=~`(?i).*${provider:regex}.*` | f_method=~`${method:regex}` | f_endpoint=~`.*${endpoint:regex}.*` | json primary_rule=\"primary_rule\" | __error__=\"\" | primary_rule!=\"\" | primary_rule!=\"unknown\" | keep primary_rule [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
-          "legendFormat": "{{rule_category}}"
+          "legendFormat": ""
         }
       ],
       "options": {
-        "pieType": "donut",
-        "displayLabels": [
-          "percent"
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Events",
+            "desc": true
+          }
         ],
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "values": [
-            "value",
-            "percent"
-          ]
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        }
+        "columnFilter": true
       },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "primary_rule": 0,
+              "Value": 1,
+              "Value #A": 1
+            },
+            "renameByName": {
+              "primary_rule": "First Rule ID",
+              "Value": "Events",
+              "Value #A": "Events"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Events",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
       "fieldConfig": {
         "defaults": {
           "unit": "locale",
           "decimals": 0,
-          "color": {
-            "mode": "palette-classic"
+          "custom": {
+            "align": "auto",
+            "inspect": true,
+            "filterable": true
           }
         },
-        "overrides": []
-      },
-      "gridPos": {
-        "x": 9,
-        "y": 3,
-        "w": 7,
-        "h": 7
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text",
+                  "sizing": "auto"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -553,7 +611,8 @@
             "displayName": "Blocked",
             "desc": true
           }
-        ]
+        ],
+        "columnFilter": true
       },
       "transformations": [
         {
@@ -600,7 +659,8 @@
           "decimals": 0,
           "custom": {
             "align": "auto",
-            "inspect": true
+            "inspect": true,
+            "filterable": true
           }
         },
         "overrides": [
@@ -661,7 +721,7 @@
         "w": 24,
         "h": 13
       },
-      "description": "Latest 200 matching WAF events, including deny, block, alert, monitor, allow, challenge and unknown actions. Action is the WAF decision, not HTTP status. Detection category is inferred from rule metadata.",
+      "description": "Latest 200 matching WAF events. Triggered Rules and Rule Tags come from the decoded Akamai metadata retained in Loki; no inferred detection category.",
       "options": {
         "showHeader": true,
         "cellHeight": "sm",
@@ -670,12 +730,14 @@
             "displayName": "Time",
             "desc": true
           }
-        ]
+        ],
+        "columnFilter": true
       },
       "fieldConfig": {
         "defaults": {
           "custom": {
-            "inspect": true
+            "inspect": true,
+            "filterable": true
           }
         },
         "overrides": [
@@ -878,24 +940,24 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Detection Category"
+              "options": "Triggered Rules"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 195
+                "value": 180
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Rule ID"
+              "options": "Rule Tags"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 100
+                "value": 220
               }
             ]
           }
@@ -935,6 +997,7 @@
             "include": {
               "names": [
                 "Time",
+                "time",
                 "client_ip",
                 "country",
                 "asn",
@@ -944,11 +1007,26 @@
                 "endpoint",
                 "status",
                 "action",
-                "rule_category",
-                "primary_rule",
-                "time"
+                "rule_ids",
+                "rule_tags"
               ]
             }
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "rule_ids",
+                "destinationType": "string"
+              },
+              {
+                "targetField": "rule_tags",
+                "destinationType": "string"
+              }
+            ],
+            "fields": {}
           }
         },
         {
@@ -956,18 +1034,18 @@
           "options": {
             "indexByName": {
               "Time": 0,
-              "client_ip": 1,
-              "country": 2,
-              "asn": 3,
-              "asn_name": 4,
-              "host": 5,
-              "method": 6,
-              "endpoint": 7,
-              "status": 8,
-              "action": 9,
-              "rule_category": 10,
-              "primary_rule": 11,
-              "time": 12
+              "time": 1,
+              "client_ip": 2,
+              "country": 3,
+              "asn": 4,
+              "asn_name": 5,
+              "host": 6,
+              "method": 7,
+              "endpoint": 8,
+              "status": 9,
+              "action": 10,
+              "rule_ids": 11,
+              "rule_tags": 12
             },
             "renameByName": {
               "client_ip": "Source IP",
@@ -979,8 +1057,8 @@
               "endpoint": "Endpoint",
               "status": "HTTP Status",
               "action": "Action",
-              "rule_category": "Detection Category",
-              "primary_rule": "Rule ID"
+              "rule_ids": "Triggered Rules",
+              "rule_tags": "Rule Tags"
             }
           }
         },
@@ -1034,7 +1112,8 @@
             "displayName": "Blocked",
             "desc": true
           }
-        ]
+        ],
+        "columnFilter": true
       },
       "transformations": [
         {
@@ -1083,7 +1162,8 @@
           "decimals": 0,
           "custom": {
             "align": "auto",
-            "inspect": true
+            "inspect": true,
+            "filterable": true
           }
         },
         "overrides": [
@@ -1183,7 +1263,8 @@
             "displayName": "Blocked",
             "desc": true
           }
-        ]
+        ],
+        "columnFilter": true
       },
       "transformations": [
         {
@@ -1235,7 +1316,8 @@
           "decimals": 0,
           "custom": {
             "align": "auto",
-            "inspect": true
+            "inspect": true,
+            "filterable": true
           }
         },
         "overrides": [
@@ -1402,7 +1484,8 @@
                 "displayName": "Events",
                 "desc": true
               }
-            ]
+            ],
+            "columnFilter": true
           },
           "transformations": [
             {
@@ -1447,7 +1530,8 @@
               "decimals": 0,
               "custom": {
                 "align": "auto",
-                "inspect": true
+                "inspect": true,
+                "filterable": true
               }
             },
             "overrides": [
@@ -1523,7 +1607,8 @@
                 "displayName": "Events",
                 "desc": true
               }
-            ]
+            ],
+            "columnFilter": true
           },
           "transformations": [
             {
@@ -1572,7 +1657,8 @@
               "decimals": 0,
               "custom": {
                 "align": "auto",
-                "inspect": true
+                "inspect": true,
+                "filterable": true
               }
             },
             "overrides": [
@@ -1648,133 +1734,12 @@
           }
         },
         {
-          "id": 5,
-          "title": "Top Triggered Rules",
-          "type": "table",
-          "gridPos": {
-            "x": 0,
-            "y": 46,
-            "w": 24,
-            "h": 6
-          },
-          "description": "First successfully decoded rule ID per event. Advanced scope: host and country only.",
-          "datasource": {
-            "type": "loki",
-            "uid": "siem-loki"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "loki",
-                "uid": "siem-loki"
-              },
-              "expr": "sort_desc(topk(3,sum by (primary_rule) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",country=~\"${country:regex}\"} | json primary_rule=\"primary_rule\" | __error__=\"\" | keep primary_rule [$__range]))))",
-              "queryType": "instant",
-              "instant": true,
-              "range": false,
-              "legendFormat": ""
-            }
-          ],
-          "options": {
-            "showHeader": true,
-            "cellHeight": "sm",
-            "sortBy": [
-              {
-                "displayName": "Events",
-                "desc": true
-              }
-            ]
-          },
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {
-                "mode": "columns"
-              }
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "primary_rule": 0,
-                  "Value": 1,
-                  "Value #A": 1
-                },
-                "renameByName": {
-                  "primary_rule": "Rule ID",
-                  "Value": "Events",
-                  "Value #A": "Events"
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "sort": [
-                  {
-                    "field": "Events",
-                    "desc": true
-                  }
-                ]
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "locale",
-              "decimals": 0,
-              "custom": {
-                "align": "auto",
-                "inspect": true
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Events"
-                },
-                "properties": [
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "gauge",
-                      "mode": "basic",
-                      "valueDisplayMode": "text",
-                      "sizing": "auto"
-                    }
-                  },
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "red"
-                    }
-                  },
-                  {
-                    "id": "min",
-                    "value": 0
-                  },
-                  {
-                    "id": "custom.width",
-                    "value": 130
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
           "id": 23,
           "title": "Alert / Monitor",
           "type": "stat",
           "gridPos": {
             "x": 0,
-            "y": 52,
+            "y": 46,
             "w": 24,
             "h": 4
           },
@@ -1829,7 +1794,7 @@
           "type": "timeseries",
           "gridPos": {
             "x": 0,
-            "y": 56,
+            "y": 50,
             "w": 24,
             "h": 7
           },
@@ -1880,7 +1845,7 @@
           "type": "timeseries",
           "gridPos": {
             "x": 0,
-            "y": 63,
+            "y": 57,
             "w": 24,
             "h": 7
           },
@@ -1986,7 +1951,7 @@
           "type": "stat",
           "gridPos": {
             "x": 0,
-            "y": 70,
+            "y": 64,
             "w": 24,
             "h": 4
           },
@@ -2078,7 +2043,7 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 74,
+            "y": 68,
             "w": 24,
             "h": 6
           },
@@ -2109,7 +2074,8 @@
                 "displayName": "Events",
                 "desc": true
               }
-            ]
+            ],
+            "columnFilter": true
           },
           "transformations": [
             {
@@ -2154,7 +2120,8 @@
               "decimals": 0,
               "custom": {
                 "align": "auto",
-                "inspect": true
+                "inspect": true,
+                "filterable": true
               }
             },
             "overrides": [
@@ -2199,7 +2166,7 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 80,
+            "y": 74,
             "w": 24,
             "h": 6
           },
@@ -2230,7 +2197,8 @@
                 "displayName": "Events",
                 "desc": true
               }
-            ]
+            ],
+            "columnFilter": true
           },
           "transformations": [
             {
@@ -2275,7 +2243,8 @@
               "decimals": 0,
               "custom": {
                 "align": "auto",
-                "inspect": true
+                "inspect": true,
+                "filterable": true
               }
             },
             "overrides": [
@@ -2320,7 +2289,7 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 86,
+            "y": 80,
             "w": 24,
             "h": 6
           },
@@ -2351,7 +2320,8 @@
                 "displayName": "Events",
                 "desc": true
               }
-            ]
+            ],
+            "columnFilter": true
           },
           "transformations": [
             {
@@ -2398,7 +2368,8 @@
               "decimals": 0,
               "custom": {
                 "align": "auto",
-                "inspect": true
+                "inspect": true,
+                "filterable": true
               }
             },
             "overrides": [
@@ -2455,7 +2426,7 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 92,
+            "y": 86,
             "w": 24,
             "h": 6
           },
@@ -2486,7 +2457,8 @@
                 "displayName": "Events",
                 "desc": true
               }
-            ]
+            ],
+            "columnFilter": true
           },
           "transformations": [
             {
@@ -2531,7 +2503,8 @@
               "decimals": 0,
               "custom": {
                 "align": "auto",
-                "inspect": true
+                "inspect": true,
+                "filterable": true
               }
             },
             "overrides": [
@@ -2576,7 +2549,7 @@
           "type": "table",
           "gridPos": {
             "x": 0,
-            "y": 98,
+            "y": 92,
             "w": 24,
             "h": 6
           },
@@ -2607,7 +2580,8 @@
                 "displayName": "Events",
                 "desc": true
               }
-            ]
+            ],
+            "columnFilter": true
           },
           "transformations": [
             {
@@ -2652,7 +2626,8 @@
               "decimals": 0,
               "custom": {
                 "align": "auto",
-                "inspect": true
+                "inspect": true,
+                "filterable": true
               }
             },
             "overrides": [
@@ -2697,7 +2672,7 @@
           "type": "logs",
           "gridPos": {
             "x": 0,
-            "y": 104,
+            "y": 98,
             "w": 24,
             "h": 8
           },
@@ -2740,14 +2715,14 @@
           "type": "text",
           "gridPos": {
             "x": 0,
-            "y": 112,
+            "y": 106,
             "w": 24,
             "h": 4
           },
           "description": "Data and parser limitations.",
           "options": {
             "mode": "markdown",
-            "content": "Main overview includes all WAF actions. Event Action (Logs) filters the main event table and fallback only; other main filters apply across the overview. Blocked = deny/block. Other WAF events include all remaining decisions; they do not prove successful origin access. WAF records are not total HTTP traffic. Detection categories are inferred from decoded rule tags/messages; Unclassified means the parser found no recognized category. Rule ID is the first decoded rule ID, not necessarily the decisive blocking rule. ASN identifies a network, not a person. Advanced historical metrics use host/country. Shorten the time range if distinct counts or rankings hit Loki limits. Endpoint normalization is prospective."
+            "content": "Main overview includes all WAF actions. Event Action (Logs) filters the main event table and fallback only; other main filters apply across the overview. Blocked = deny/block. Other WAF events include all remaining decisions; they do not prove successful origin access. WAF records are not total HTTP traffic. Triggered Rules and Rule Tags show the decoded Akamai metadata retained in each event. The top rule ranking counts only the first decoded rule ID, not necessarily the decisive blocking rule. Empty rule lists mean no decoded IDs or tags were retained. ASN identifies a network, not a person. Advanced historical metrics use host/country. Shorten the time range if distinct counts or rankings hit Loki limits. Endpoint normalization is prospective."
           }
         }
       ]
@@ -2885,5 +2860,5 @@
       }
     ]
   },
-  "description": "All WAF events and blocked request intelligence. Investigate source IP, ASN, provider, host, method, endpoint, action and detection category. Event Action (Logs) filters only the event detail views."
+  "description": "All WAF events and blocked request intelligence. Investigate source IP, ASN, provider, host, method, endpoint, action and triggered rules. Event Action (Logs) filters only the event detail views."
 }
