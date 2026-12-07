@@ -20,7 +20,6 @@ chmod 600 .env
 nano .env
 podman-compose up -d loki grafana
 python3 refresh-asn.py
-cp -n enrichment/endpoints.example.csv enrichment/endpoints.csv
 podman-compose run --rm --no-deps vector validate --no-environment /etc/vector/vector.yaml
 podman-compose build s3-poller
 podman-compose up -d vector s3-poller
@@ -38,20 +37,20 @@ The collector downloads only pending objects, checks ETag, accepts gzip/plain ND
 
 ## Dashboard and ASN
 
-Named, sorted ranking tables based on the existing lab table pattern. Default 15m, refresh 1m. Recognized endpoint parsing uses a local allowlist and bounded safe vocabulary with numeric/UUID masking; copy the example CSV once and keep company routes only in the ignored local file. Rule lists are URL-decoded before splitting; fixed rule categories are inferred from tags/messages, not confirmed incidents. Raw messages, arbitrary paths, query strings and headers are not retained. New fields apply only to new records. Long ranges may hit series limits. Use the live dashboard rather than a static snapshot.
+Named, sorted ranking tables based on the existing lab table pattern. Default 15m, refresh 1m. Endpoint parsing uses bounded regex-based normalization of httpMessage.path, retaining static route names and capitalization, stripping query strings and fragments, and masking decimal IDs, UUIDs, common opaque tokens and non-route segments. No endpoint CSV or word allowlist is required. Regex heuristics cannot identify every sensitive identifier; retain these logs only in the approved private environment. Rule lists are URL-decoded before splitting; fixed rule categories are inferred from tags/messages, not confirmed incidents. Raw messages, query strings and headers are not retained; normalized paths are retained and may still contain sensitive route-like values. New fields apply only to new records. Long ranges may hit series limits. Use the live dashboard rather than a static snapshot.
 
 ASN lookup is local using ipverse/as-metadata (CC0). Refresh with python3 refresh-asn.py, then restart only Vector. If GitHub access is restricted use --input /path/to/approved/as.json. No source IP is sent to enrichment providers. Monitor discovery duration, listed/new/pending counts and delivery failures with poller logs. The pipeline does not install system boot units automatically.
 
-Tests: from siem/poller, python3 -m unittest -v uses synthetic S3 data only. Vector parser tests use the synthetic enrichment CSV in a separate checkout (do not replace production enrichment data).
+Tests: from siem/poller, python3 -m unittest -v uses synthetic S3 data only. Vector parser tests use synthetic inputs and the synthetic ASN enrichment CSV in a separate checkout (do not replace production enrichment data).
 
 References: https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html ; https://vector.dev/docs/reference/configuration/sources/http_server/ ; https://github.com/ipverse/as-metadata
 
 ### Investigate unrecognized endpoints locally
 
-The dashboard now retains masked patterns rather than a single unclassified bucket. Run from `siem/`:
+The dashboard automatically shows normalized endpoint patterns. For local troubleshooting only, run from `siem/`:
 
 ```sh
 podman exec -i ict-siem_s3-poller_1 python - < inspect-endpoints.py
 ```
 
-This reads up to 20 recent acknowledged S3 objects using the poller credentials and read-only checkpoint; bounded sample, not complete totals. Output can contain sensitive candidate route names; review locally and never commit/share. Add approved host/method/path/endpoint mappings to ignored `enrichment/endpoints.csv`, then validate and restart Vector. Existing normalized events cannot be reconstructed from Loki; do not reset checkpoints to backfill.
+This reads up to 20 recent acknowledged S3 objects using the poller credentials and read-only checkpoint; bounded sample, not complete totals. Output can contain sensitive candidate route names; review locally and never commit/share. The candidate script is optional; no endpoint catalog needs updating. Existing normalized events cannot be reconstructed from Loki; legacy masked patterns are excluded from the endpoint rankings but remain in coverage and event history. Do not reset checkpoints to backfill.

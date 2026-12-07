@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 7,
+  "version": 8,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -485,7 +485,7 @@
         "w": 24,
         "h": 5
       },
-      "description": "Top 3 endpoint patterns for deny/block events. The action filter still applies.",
+      "description": "Top 3 blocked WAF routes. Legacy ambiguous patterns excluded; current action filter applies.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -497,7 +497,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sort_desc(topk(3,sum by (host,method,endpoint,endpoint_kind) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Masked pattern\" | endpoint!=\"\" | keep host,method,endpoint,endpoint_kind [$__range]))))",
+          "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | action=~\"deny|block\" | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -531,17 +531,15 @@
               "host": 0,
               "method": 1,
               "endpoint": 2,
-              "endpoint_kind": 3,
-              "Value": 4,
-              "Value #A": 4
+              "Value": 3,
+              "Value #A": 3
             },
             "renameByName": {
               "host": "Application",
               "method": "HTTP",
-              "endpoint": "Endpoint / Pattern",
+              "endpoint": "Endpoint",
               "Value": "Blocked",
-              "Value #A": "Blocked",
-              "endpoint_kind": "Classification"
+              "Value #A": "Blocked"
             }
           }
         },
@@ -648,7 +646,7 @@
         "w": 24,
         "h": 5
       },
-      "description": "Top 3 endpoint patterns across selected WAF events, not all HTTP requests. :segment masks an unknown path component; :id masks an identifier.",
+      "description": "Top 3 observed WAF routes (not all HTTP traffic). Legacy ambiguous patterns excluded; IDs and opaque values masked.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -660,7 +658,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sort_desc(topk(3,sum by (host,method,endpoint,endpoint_kind) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Masked pattern\" | endpoint!=\"\" | keep host,method,endpoint,endpoint_kind [$__range]))))",
+          "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Regex normalized|Regex masked\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -694,17 +692,15 @@
               "host": 0,
               "method": 1,
               "endpoint": 2,
-              "endpoint_kind": 3,
-              "Value": 4,
-              "Value #A": 4
+              "Value": 3,
+              "Value #A": 3
             },
             "renameByName": {
               "host": "Application",
               "method": "HTTP",
-              "endpoint": "Endpoint / Pattern",
+              "endpoint": "Endpoint",
               "Value": "Events",
-              "Value #A": "Events",
-              "endpoint_kind": "Classification"
+              "Value #A": "Events"
             }
           }
         },
@@ -2485,7 +2481,7 @@
             "w": 24,
             "h": 5
           },
-          "description": "Approved, normalized, masked and other available classifications.",
+          "description": "Endpoint parser coverage, including historical classifications and missing paths.",
           "datasource": {
             "type": "loki",
             "uid": "siem-loki"

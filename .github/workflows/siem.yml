@@ -19,7 +19,6 @@ jobs:
       - name: Synthetic local configuration
         run: |
           cp enrichment/asn.example.csv enrichment/asn.csv
-          cp enrichment/endpoints.example.csv enrichment/endpoints.csv
           cp .env.example .env
           printf '\nS3_BUCKET=fixture-bucket\nGRAFANA_ADMIN_PASSWORD=ci-only-password\n' >> .env
           python3 -m py_compile refresh-asn.py poller/s3_poller.py

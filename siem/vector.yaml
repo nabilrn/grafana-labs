@@ -12,17 +12,6 @@ enrichment_tables:
       registration_country: string
       category: string
       network_role: string
-  approved_endpoints:
-    type: file
-    file:
-      path: /etc/vector/enrichment/endpoints.csv
-      encoding:
-        type: csv
-    schema:
-      host: string
-      method: string
-      path: string
-      endpoint: string
 sources:
   siem_objects:
     type: http_server
@@ -125,57 +114,37 @@ transforms:
         endpoint = "Missing path"
         endpoint_kind = "Missing path"
         raw_path = to_string(payload.httpMessage.path) ?? ""
-        if payload.httpMessage.path != null && raw_path != "-" && raw_path != "" {
-          endpoint = "Other / unclassified"
+        if raw_path != "" && raw_path != "-" {
           clean_path = replace(raw_path, r'[?#].*$', "")
-          path = "/" + replace(clean_path, r'^/+', "")
-          route_row, route_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": path}, case_sensitive: true)
-          if route_err == null {
-            endpoint = to_string(route_row.endpoint) ?? "Other / unclassified"
-            endpoint_kind = "Approved route"
+          endpoint = "/"
+          endpoint_kind = "Regex normalized"
+          if length(clean_path) > 2048 {
+            endpoint = "/:oversize"
+            endpoint_kind = "Regex masked"
           } else {
-            # Only match approved templates after normalizing complete ID segments.
-            # Never persist arbitrary request paths or segments.
             parts = []
-            for_each(split(path, "/")) -> |_i, segment| {
-              if match(segment, r'^[0-9]+$') || match(segment, r'(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') {
-                parts = push(parts, ":id")
-              } else {
-                parts = push(parts, segment)
-              }
-            }
-            template_path = join(parts, "/")
-            if template_path != path {
-              template_row, template_err = get_enrichment_table_record("approved_endpoints", {"host": host, "method": method, "path": template_path}, case_sensitive: true)
-              if template_err == null {
-                endpoint = to_string(template_row.endpoint) ?? "Other / unclassified"
-                endpoint_kind = "Approved route"
-              }
-            }
-          }
-          # Only fixed generic vocabulary survives automatic grouping.
-          # Never persist arbitrary path segments, query values or identifiers.
-          if endpoint_kind != "Approved route" {
-            safe_words = ["api", "rest", "v1", "v2", "v3", "v4", "v5", "auth", "login", "logout", "refresh", "token", "register", "registration", "verify", "verification", "otp", "health", "healthcheck", "status", "user", "users", "profile", "product", "products", "price", "prices", "gold", "order", "orders", "transaction", "transactions", "payment", "payments", "balance", "balances", "account", "accounts", "checkout", "history", "detail", "list", "search", "create", "update", "delete", "confirm", "cancel", "callback", "webhook", "public", "service", "services", "company", "companies", "companyservice", "customer", "customers", "cart", "inventory", "stock", "catalog", "notification", "notifications", "session", "sessions", "config", "settings", "version", "info", "summary", "inquiry", "validate", "validation", "submit", "upload", "download", "web", "mobile", "gateway", "master", "data", "check", "request", "response", "tokenize", "customer-service", "payment-service", "order-service", "transaction-service", "auth-service", "user-service", "product-service", "account-service", "company-service", "wp-login.php", "wp-admin", "xmlrpc.php", ".env", ".git", "actuator", "swagger", "swagger-ui", "api-docs"]
-            safe_parts = []
-            for_each(split(path, "/")) -> |_i, segment| {
-              if segment != "" && length(safe_parts) < 8 {
-                if match(segment, r'^[0-9]+$') || match(segment, r'(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') {
-                  safe_parts = push(safe_parts, ":id")
-                } else if includes(safe_words, segment) {
-                  safe_parts = push(safe_parts, segment)
+            truncated = false
+            for_each(split(clean_path, "/")) -> |_i, segment| {
+              if segment != "" {
+                if length(parts) >= 12 {
+                  truncated = true
+                } else if match(segment, r'(?i)^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$') {
+                  parts = push(parts, ":uuid")
+                } else if match(segment, r'^[0-9]+$') {
+                  parts = push(parts, ":id")
+                } else if match(segment, r'(?i)^[a-f0-9]{16,}$') || match(segment, r'[0-9]{5,}') || match(segment, r'(?i)^[a-z0-9_-]{24,}$') && match(segment, r'[0-9]') {
+                  parts = push(parts, ":segment")
+                } else if match(segment, r'^(?:[A-Za-z][A-Za-z0-9_-]{0,63}(?:\.[A-Za-z][A-Za-z0-9]{0,9})?|\.[A-Za-z][A-Za-z0-9_-]{0,31})$') {
+                  parts = push(parts, segment)
                 } else {
-                  safe_parts = push(safe_parts, ":segment")
+                  parts = push(parts, ":segment")
                 }
               }
             }
-            endpoint = "/" + join(safe_parts, "/")
-            if length(split(path, "/")) > 9 { endpoint = endpoint + "/:tail" }
-            endpoint_kind = "Normalized pattern"
-            # Keep the safe shape visible instead of collapsing different targets.
-            # Masked patterns are explicitly distinguished from identified routes.
-            if includes(safe_parts, ":segment") || length(split(path, "/")) > 9 {
-              endpoint_kind = "Masked pattern"
+            if truncated { parts = push(parts, ":tail") }
+            endpoint = "/" + join(parts, "/")
+            if includes(parts, ":segment") || truncated {
+              endpoint_kind = "Regex masked"
             }
           }
         }
@@ -287,23 +256,23 @@ tests:
               assert_eq!(.rule_ids, ["950002", "950006"])
               assert_eq!(.rule_category, "Cross-site scripting")
               assert_eq!(.endpoint, "/api/transaction/:id")
-              assert_eq!(.endpoint_kind, "Approved route")
+              assert_eq!(.endpoint_kind, "Regex normalized")
               assert_eq!(.method, "GET")
               assert!(!contains(encode_json(.), "never-store"))
-  - name: unrecognized paths remain redacted
+  - name: non-route tokens remain masked
     inputs:
       - insert_at: normalize
         type: log
         log_fields:
-          message: '{"attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"OTUwMDAy%3BOTUwMDA2","ruleMessages":"Q3Jvc3Mtc2l0ZSBTY3JpcHRpbmcgKFhTUykgQXR0YWNr"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/private-customer-secret?token=never-store","method":"get","status":"403"},"geo":{"country":"ID","asn":"64500"}}'
+          message: '{"attackData":{"clientIP":"192.0.2.1","appliedAction":"deny","rules":"OTUwMDAy%3BOTUwMDA2","ruleMessages":"Q3Jvc3Mtc2l0ZSBTY3JpcHRpbmcgKFhTUykgQXR0YWNr"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.signature?token=never-store","method":"get","status":"403"},"geo":{"country":"ID","asn":"64500"}}'
     outputs:
       - extract_from: normalize
         conditions:
           - type: vrl
             source: |-
               assert_eq!(.endpoint, "/api/:segment")
-              assert_eq!(.endpoint_kind, "Masked pattern")
-              assert!(!contains(encode_json(.), "private-customer-secret"))
+              assert_eq!(.endpoint_kind, "Regex masked")
+              assert!(!contains(encode_json(.), "eyJhbGciOiJIUzI1NiJ9"))
               assert!(!contains(encode_json(.), "never-store"))
 
   - name: common service endpoints retain recognizable route
@@ -318,5 +287,63 @@ tests:
           - type: vrl
             source: |-
               assert_eq!(.endpoint, "/api/payment-service/inquiry/:id")
-              assert_eq!(.endpoint_kind, "Normalized pattern")
+              assert_eq!(.endpoint_kind, "Regex normalized")
               assert!(!contains(encode_json(.), "never-store"))
+
+  - name: arbitrary static camelCase route and consecutive identifiers
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{"appliedAction":"deny"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/exampleService/contentParam/getByContentTypeModuleAndName/123/456/550e8400-e29b-41d4-a716-446655440000/?secret=never-store","method":"GET","status":"403"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "/api/exampleService/contentParam/getByContentTypeModuleAndName/:id/:id/:uuid")
+              assert_eq!(.endpoint_kind, "Regex normalized")
+              assert!(!contains(encode_json(.), "never-store"))
+
+  - name: encoded values and emails are masked
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{"appliedAction":"deny"},"httpMessage":{"host":"example.test","path":"/api/exampleService/alice%40example.test/alice@example.test/0123456789abcdef0123456789abcdef","method":"GET"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "/api/exampleService/:segment/:segment/:segment")
+              assert_eq!(.endpoint_kind, "Regex masked")
+              assert!(!contains(encode_json(.), "alice"))
+
+  - name: root and static file name
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{},"httpMessage":{"host":"example.test","path":"//favicon.ico/?x=never-store","method":"GET"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "/favicon.ico")
+              assert_eq!(.endpoint_kind, "Regex normalized")
+
+  - name: missing path is not a root request
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{},"httpMessage":{"host":"example.test","method":"GET"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "Missing path")
+              assert_eq!(.endpoint_kind, "Missing path")

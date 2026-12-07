@@ -13,7 +13,6 @@ import re
 import sqlite3
 import sys
 from contextlib import closing
-from urllib.parse import urlsplit
 
 import boto3
 
@@ -29,23 +28,30 @@ read = 0
 records = 0
 
 def candidate(path):
-    if not isinstance(path, str) or len(path) > 2048 or not path.startswith("/"):
+    if not isinstance(path, str) or not path or path == "-":
         return None
     path = path.split("?", 1)[0].split("#", 1)[0]
+    if len(path.encode("utf-8")) > 2048:
+        return "/:oversize"
     out = []
-    for segment in path.split("/")[1:]:
+    for segment in path.split("/"):
         if not segment:
             continue
-        if re.fullmatch(r"[0-9]+", segment) or re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", segment):
-            out.append(":id")
-        elif len(segment) > 32 or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,31}", segment) or re.fullmatch(r"[a-fA-F0-9]{16,}", segment) or re.search(r"\d{5,}", segment):
-            out.append(":segment")
-        else:
-            out.append(segment)
-        if len(out) == 8:
-            if len(path.split("/")) > 9:
-                out.append(":tail")
+        if len(out) >= 12:
+            out.append(":tail")
             break
+        if re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", segment):
+            out.append(":uuid")
+        elif re.fullmatch(r"[0-9]+", segment):
+            out.append(":id")
+        elif (re.fullmatch(r"[a-fA-F0-9]{16,}", segment)
+              or re.search(r"[0-9]{5,}", segment)
+              or (re.fullmatch(r"[A-Za-z0-9_-]{24,}", segment) and re.search(r"[0-9]", segment))):
+            out.append(":segment")
+        elif re.fullmatch(r"(?:[A-Za-z][A-Za-z0-9_-]{0,63}(?:\.[A-Za-z][A-Za-z0-9]{0,9})?|\.[A-Za-z][A-Za-z0-9_-]{0,31})", segment):
+            out.append(segment)
+        else:
+            out.append(":segment")
     return "/" + "/".join(out)
 
 db_path = os.environ.get("CHECKPOINT_DB", "/state/checkpoint.sqlite3")
@@ -106,4 +112,4 @@ print(f"Local candidate sample: {read}/{len(rows)} recent objects, {records} mat
 print("HOST\tMETHOD\tCANDIDATE PATH\tEVENTS\tBLOCKED")
 for (host, method, route), n in counts.most_common(30):
     print(f"{host}\t{method}\t{route}\t{n}\t{blocked[(host, method, route)]}")
-print("Review candidates locally before adding approved routes to endpoints.csv. This is a sample, not a full ranking.")
+print("Compare normalized candidates locally with Grafana. No endpoint catalog is required. This is a sample, not a full ranking.")
