@@ -49,8 +49,9 @@ transforms:
           event_time = from_unix_timestamp(epoch) ?? received
           lag = now_epoch - epoch
         }
-        action = downcase(to_string(payload.attackData.appliedAction) ?? "unknown")
-        if !includes(["deny", "block", "alert", "allow", "monitor", "none", "challenge"], action) { action = "unknown" }
+        # Akamai's applied action is authoritative; no enumerated action allowlist.
+        action = to_string(payload.attackData.appliedAction) ?? "unknown"
+        if action == "" { action = "unknown" }
         host = downcase(to_string(payload.httpMessage.host) ?? "unknown")
         if !match(host, r'^[a-z0-9][a-z0-9.-]{0,252}$') { host = "unknown" }
         country = upcase(to_string(payload.geo.country) ?? "XX")
@@ -82,34 +83,18 @@ transforms:
             rule_tags = push(rule_tags, decoded)
           }
         }
-        # Rule messages are used only for classification, not stored.
-        messages = []
-        for_each(split(decode_percent(to_string(payload.attackData.ruleMessages) ?? ""), ";")) -> |i, encoded| {
+        # Decode the actual rule actions, independently of the final applied action.
+        rule_actions = []
+        for_each(split(decode_percent(to_string(payload.attackData.ruleActions) ?? ""), ";")) -> |i, encoded| {
           if i < 32 {
             decoded = decode_base64(encoded) ?? ""
-            messages = push(messages, decoded)
+            if match(decoded, r'^[A-Za-z0-9_.:-]{1,128}$') {
+              rule_actions = push(rule_actions, decoded)
+            }
           }
         }
-        evidence = join(rule_tags, " ") + " " + join(messages, " ")
-        rule_category = "Unclassified"
-        if match(evidence, r'(?i)(SQL[_ -]?INJECTION|\bSQLI\b)') { rule_category = "SQL injection" }
-        else if match(evidence, r'(?i)(CROSS[_ -]SITE[_ -]SCRIPTING|\bXSS\b)') { rule_category = "Cross-site scripting" }
-        else if match(evidence, r'(?i)(CMD[_ -]INJECTION|COMMAND[_ -]INJECTION|SYSTEM[_ -]COMMAND)') { rule_category = "Command injection" }
-        else if match(evidence, r'(?i)(PATH[_ -]TRAVERSAL|DIRECTORY[_ -]TRAVERSAL|FILE[_ -](INJECTION|INCLUSION)|\bLFI\b|\bRFI\b)') { rule_category = "File / path attack" }
-        else if match(evidence, r'(?i)(REMOTE[_ -]CODE[_ -]EXECUTION|\bRCE\b)') { rule_category = "Remote code execution" }
-        else if match(evidence, r'(?i)(DENIAL[_ -]OF[_ -]SERVICE|\bDDOS\b|RATE[_ -](LIMIT|CONTROL))') { rule_category = "Rate / DoS protection" }
-        else if match(evidence, r'(?i)(REPUTATION|IP[_ -]BLOCK|IP[_ -]DENY)') { rule_category = "IP reputation / access" }
-        else if match(evidence, r'(?i)(\bBOT\b|AUTOMATED[_ -](PROGRAM|CLIENT)|SCRAPING)') { rule_category = "Bot / automation" }
-        else if match(evidence, r'(?i)(PROTOCOL[_ -](VIOLATION|ATTACK|ANOMALY)|HTTP[_ -]PROTOCOL)') { rule_category = "HTTP protocol anomaly" }
         primary_rule = "unknown"
         if length(rule_ids) > 0 { primary_rule = to_string(rule_ids[0]) }
-        path = replace(to_string(payload.httpMessage.path) ?? "", r'[?#].*$', "")
-        path_group = "Other / redacted"
-        if path == "/" { path_group = "/" }
-        if match(path, r'(?i)\.(zip|tar|gz|7z|rar|bak|sql|old)$') { path_group = "Archive / backup" }
-        if match(path, r'(?i)(^|/)(admin|wp-admin|administrator)(/|$)') { path_group = "Admin route" }
-        if match(path, r'(?i)^/(api|rest)(/|$)') { path_group = "API route" }
-        if match(path, r'(?i)(^|/)(login|auth|signin)(/|$)') { path_group = "Authentication route" }
         method = upcase(to_string(payload.httpMessage.method) ?? "")
         endpoint = "Missing path"
         endpoint_kind = "Missing path"
@@ -167,10 +152,9 @@ transforms:
           "primary_rule": primary_rule,
           "rule_ids": rule_ids,
           "rule_tags": rule_tags,
-          "path_group": path_group,
+          "rule_actions": rule_actions,
           "endpoint": endpoint,
           "endpoint_kind": endpoint_kind,
-          "rule_category": rule_category,
           "method": method,
           "status": to_int(payload.httpMessage.status) ?? 0,
           "request_id": to_string(payload.httpMessage.requestId) ?? "",
@@ -222,12 +206,10 @@ tests:
               assert_eq!(.asn_name, "Documentation network")
               assert_eq!(.asn_registration_country, "XX")
               assert_eq!(.country, "SG")
-              assert_eq!(.path_group, "API route")
               assert_eq!(.action, "deny")
               assert_eq!(.status, 403)
               assert_eq!(.rule_tags, ["TEST"])
               assert_eq!(.endpoint, "/api/order/:id")
-              assert_eq!(.rule_category, "Unclassified")
               assert!(!contains(encode_json(.), "never-store"))
   - name: reject invalid record without retaining payload
     inputs:
@@ -254,7 +236,6 @@ tests:
           - type: vrl
             source: |-
               assert_eq!(.rule_ids, ["950002", "950006"])
-              assert_eq!(.rule_category, "Cross-site scripting")
               assert_eq!(.endpoint, "/api/transaction/:id")
               assert_eq!(.endpoint_kind, "Regex normalized")
               assert_eq!(.method, "GET")
@@ -347,3 +328,46 @@ tests:
             source: |-
               assert_eq!(.endpoint, "Missing path")
               assert_eq!(.endpoint_kind, "Missing path")
+
+  - name: preserve applied custom actions and decode rule actions without classification
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{"appliedAction":"deny_custom_123","rules":"OTUwMDAy%3BOTUwMDA2","ruleActions":"YWxlcnQ%3D%3BZGVueQ%3D%3D"},"httpMessage":{"host":"example.test","path":"/api/example","method":"GET","status":"403"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.action, "deny_custom_123")
+              assert_eq!(.rule_ids, ["950002", "950006"])
+              assert_eq!(.rule_actions, ["alert", "deny"])
+              assert!(!exists(.rule_category))
+
+  - name: retain unfamiliar applied action exactly
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{"appliedAction":"tarpit"},"httpMessage":{"host":"example.test","path":"/api/example","method":"GET"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.action, "tarpit")
+
+  - name: missing applied action remains unknown
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{},"httpMessage":{"host":"example.test","path":"/","method":"GET"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.action, "unknown")
+              assert_eq!(.rule_actions, [])
