@@ -156,7 +156,7 @@ transforms:
           # Only fixed generic vocabulary survives automatic grouping.
           # Never persist arbitrary path segments, query values or identifiers.
           if endpoint_kind != "Approved route" {
-            safe_words = ["api", "rest", "v1", "v2", "v3", "v4", "v5", "auth", "login", "logout", "refresh", "token", "register", "registration", "verify", "verification", "otp", "health", "healthcheck", "status", "user", "users", "profile", "product", "products", "price", "prices", "gold", "order", "orders", "transaction", "transactions", "payment", "payments", "balance", "balances", "account", "accounts", "checkout", "history", "detail", "list", "search", "create", "update", "delete", "confirm", "cancel", "callback", "webhook", "public", "service", "services", "company", "companies", "companyservice", "customer", "customers", "cart", "inventory", "stock", "catalog", "notification", "notifications", "session", "sessions", "config", "settings", "version", "info", "summary"]
+            safe_words = ["api", "rest", "v1", "v2", "v3", "v4", "v5", "auth", "login", "logout", "refresh", "token", "register", "registration", "verify", "verification", "otp", "health", "healthcheck", "status", "user", "users", "profile", "product", "products", "price", "prices", "gold", "order", "orders", "transaction", "transactions", "payment", "payments", "balance", "balances", "account", "accounts", "checkout", "history", "detail", "list", "search", "create", "update", "delete", "confirm", "cancel", "callback", "webhook", "public", "service", "services", "company", "companies", "companyservice", "customer", "customers", "cart", "inventory", "stock", "catalog", "notification", "notifications", "session", "sessions", "config", "settings", "version", "info", "summary", "inquiry", "validate", "validation", "submit", "upload", "download", "web", "mobile", "gateway", "master", "data", "check", "request", "response", "tokenize", "customer-service", "payment-service", "order-service", "transaction-service", "auth-service", "user-service", "product-service", "account-service", "company-service", "wp-login.php", "wp-admin", "xmlrpc.php", ".env", ".git", "actuator", "swagger", "swagger-ui", "api-docs"]
             safe_parts = []
             for_each(split(path, "/")) -> |_i, segment| {
               if segment != "" && length(safe_parts) < 8 {
@@ -172,10 +172,10 @@ transforms:
             endpoint = "/" + join(safe_parts, "/")
             if length(split(path, "/")) > 9 { endpoint = endpoint + "/:tail" }
             endpoint_kind = "Normalized pattern"
-            # Do not rank ambiguous shapes as if they were real routes.
+            # Keep the safe shape visible instead of collapsing different targets.
+            # Masked patterns are explicitly distinguished from identified routes.
             if includes(safe_parts, ":segment") || length(split(path, "/")) > 9 {
-              endpoint = "Other / unclassified"
-              endpoint_kind = "Unclassified route"
+              endpoint_kind = "Masked pattern"
             }
           }
         }
@@ -301,6 +301,22 @@ tests:
         conditions:
           - type: vrl
             source: |-
-              assert_eq!(.endpoint, "Other / unclassified")
+              assert_eq!(.endpoint, "/api/:segment")
+              assert_eq!(.endpoint_kind, "Masked pattern")
               assert!(!contains(encode_json(.), "private-customer-secret"))
+              assert!(!contains(encode_json(.), "never-store"))
+
+  - name: common service endpoints retain recognizable route
+    inputs:
+      - insert_at: normalize
+        type: log
+        log_fields:
+          message: '{"attackData":{"clientIP":"192.0.2.1","appliedAction":"deny"},"httpMessage":{"start":"1700000000","host":"example.test","path":"/api/payment-service/inquiry/123?secret=never-store","method":"POST","status":"403"},"geo":{"country":"ID","asn":"64500"}}'
+    outputs:
+      - extract_from: normalize
+        conditions:
+          - type: vrl
+            source: |-
+              assert_eq!(.endpoint, "/api/payment-service/inquiry/:id")
+              assert_eq!(.endpoint_kind, "Normalized pattern")
               assert!(!contains(encode_json(.), "never-store"))

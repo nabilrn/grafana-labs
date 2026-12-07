@@ -7,7 +7,7 @@
     "siem"
   ],
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "timezone": "Asia/Jakarta",
   "refresh": "1m",
   "time": {
@@ -1381,7 +1381,7 @@
     },
     {
       "id": 32,
-      "title": "Top 3 recognized endpoints",
+      "title": "Top 3 targeted endpoint patterns",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -1389,7 +1389,7 @@
         "w": 24,
         "h": 5
       },
-      "description": "Only new normalized/approved endpoints; arbitrary paths excluded.",
+      "description": "Approved and recognized endpoints plus explicitly masked patterns. :segment = undisclosed path component, :id = identifier. Old unclassified records cannot be recovered from Loki. Inspect source S3 locally for actual route names.",
       "datasource": {
         "type": "loki",
         "uid": "siem-loki"
@@ -1401,7 +1401,7 @@
             "type": "loki",
             "uid": "siem-loki"
           },
-          "expr": "sort_desc(topk(3,sum by (host,method,endpoint) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern\" | endpoint!=\"\" | keep host,method,endpoint [$__range]))))",
+          "expr": "sort_desc(topk(3,sum by (host,method,endpoint,endpoint_kind) (count_over_time({source=\"akamai_siem\",dataset=\"waf\",host=~\"${host:regex}\",action=~\"${action:regex}\",country=~\"${country:regex}\"} | json method=\"method\",endpoint=\"endpoint\",endpoint_kind=\"endpoint_kind\" | __error__=\"\" | endpoint_kind=~\"Approved route|Normalized pattern|Masked pattern\" | endpoint!=\"\" | keep host,method,endpoint,endpoint_kind [$__range]))))",
           "queryType": "instant",
           "instant": true,
           "range": false,
@@ -1435,15 +1435,17 @@
               "host": 0,
               "method": 1,
               "endpoint": 2,
-              "Value": 3,
-              "Value #A": 3
+              "endpoint_kind": 3,
+              "Value": 4,
+              "Value #A": 4
             },
             "renameByName": {
               "host": "Hostname",
               "method": "Method",
               "endpoint": "Endpoint",
               "Value": "Events",
-              "Value #A": "Events"
+              "Value #A": "Events",
+              "endpoint_kind": "Classification"
             }
           }
         },

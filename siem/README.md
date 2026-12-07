@@ -45,3 +45,13 @@ ASN lookup is local using ipverse/as-metadata (CC0). Refresh with python3 refres
 Tests: from siem/poller, python3 -m unittest -v uses synthetic S3 data only. Vector parser tests use the synthetic enrichment CSV in a separate checkout (do not replace production enrichment data).
 
 References: https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html ; https://vector.dev/docs/reference/configuration/sources/http_server/ ; https://github.com/ipverse/as-metadata
+
+### Investigate unrecognized endpoints locally
+
+The dashboard now retains masked patterns rather than a single unclassified bucket. Run from `siem/`:
+
+```sh
+podman exec -i ict-siem_s3-poller_1 python - < inspect-endpoints.py
+```
+
+This reads up to 20 recent acknowledged S3 objects using the poller credentials and read-only checkpoint; bounded sample, not complete totals. Output can contain sensitive candidate route names; review locally and never commit/share. Add approved host/method/path/endpoint mappings to ignored `enrichment/endpoints.csv`, then validate and restart Vector. Existing normalized events cannot be reconstructed from Loki; do not reset checkpoints to backfill.
